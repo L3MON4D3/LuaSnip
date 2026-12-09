@@ -1,6 +1,9 @@
 name: Run tests
 
-on: pull_request_target
+on: pull_request
+
+permissions:
+  contents: read
 
 jobs:
   tests:
@@ -8,7 +11,6 @@ jobs:
     steps:
       - uses: actions/checkout@v3
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
-          ref: ${{ github.head_ref }}
+          persist-credentials: false
       - uses: nixbuild/nix-quick-install-action@v30
       - run: nix develop -i -c bash -c 'make test_nix'
