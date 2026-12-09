@@ -12,11 +12,11 @@ jobs:
   luarocks:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3
         with:
           persist-credentials: false
       - name: Build or publish LuaRocks package
-        uses: nvim-neorocks/luarocks-tag-release@v7
+        uses: nvim-neorocks/luarocks-tag-release@4aa641e8e4befe0617fa3d7db40dbda832ddd27b # v7
         env:
           # v7 requires a key value even for PR builds, which do not upload.
           LUAROCKS_API_KEY: ${{ github.event_name == 'pull_request' && 'unused' || secrets.LUAROCKS_API_KEY }}
