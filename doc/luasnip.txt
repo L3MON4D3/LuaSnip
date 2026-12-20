@@ -101,7 +101,7 @@ All code snippets in this help assume the following:
     local r = ls.restore_node
     local events = require("luasnip.util.events")
     local ai = require("luasnip.nodes.absolute_indexer")
-    local opt = require("luasnip.nodes.optional_arg")
+    local opt = require("luasnip.nodes.optional_arg").new_opt
     local extras = require("luasnip.extras")
     local l = extras.lambda
     local rep = extras.rep
