@@ -301,6 +301,19 @@ describe("RestoreNode", function()
 		})
 	end)
 
+	it("expands tabs relative to the parent indent", function()
+		feed("i<Space><Space>")
+		assert.eq(
+			exec_lua([[
+				vim.bo.expandtab = true
+				vim.bo.shiftwidth = 4
+				ls.snip_expand(s("trig", { r(1, "key", t("\ta")) }))
+				return vim.api.nvim_get_current_line()
+			]]),
+			"    a"
+		)
+	end)
+
 	it("dynamicNode works in restoreNode.", function()
 		local snip = [[
 			s("trig", {

@@ -112,8 +112,8 @@ function RestoreNode:put_initial(pos)
 	tmp:set_dependents()
 	tmp:set_argnodes(self.parent.snippet.dependents_dict)
 
-	if vim.bo.expandtab then
-		tmp:expand_tabs(util.tab_width(), self.parent.indentstring)
+	if vim.bo.expandtab and self.parent.indentstr then
+		tmp:expand_tabs(util.tab_width(), #self.parent.indentstr)
 	end
 
 	-- correctly set extmark for node.
