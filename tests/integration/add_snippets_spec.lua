@@ -61,6 +61,32 @@ describe("add_snippets", function()
 		})
 	end)
 
+	it("keeps native autocomplete working with autosnippets", function()
+		if exec_lua([[return vim.fn.exists("+autocomplete")]]) == 0 then
+			return
+		end
+		exec_lua([[
+			vim.o.autocomplete = true
+			vim.o.complete = "."
+			vim.o.completeopt = "menuone,noselect"
+			ls.setup({ enable_autosnippets = true })
+			ls.add_snippets("all", { s("xyz", { t("done") }) }, {
+				type = "autosnippets"
+			})
+			vim.api.nvim_set_current_line("peartree xyzabc")
+		]])
+
+		feed("opea")
+		assert.eq(exec_lua("return vim.fn.pumvisible()"), 1)
+		feed("<C-e><Space>xy")
+		assert.eq(exec_lua("return vim.fn.pumvisible()"), 1)
+		feed("z")
+		screen:expect({ any = "pea done" })
+		assert.eq(exec_lua("return vim.fn.pumvisible()"), 0)
+		feed("<C-w>xyzq")
+		screen:expect({ any = "pea doneq" })
+	end)
+
 	it("correctly loads autosnippets", function()
 		exec_lua("ls.config.setup({ enable_autosnippets = true })")
 		exec_lua([[

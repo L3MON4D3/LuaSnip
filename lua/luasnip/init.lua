@@ -739,6 +739,22 @@ function API.expand_auto()
 		local snip, expand_params =
 			match_snippet(util.get_current_line_to_cursor(), "autosnippets")
 		if snip then
+			if
+				vim.fn.pumvisible() == 1
+				and vim.fn.exists("+autocomplete") == 1
+				and vim.o.autocomplete
+			then
+				-- Cancelling completion can restore the original text. Match
+				-- again after <C-e>, unless another menu has already opened.
+				feedkeys.feedkeys_insert(
+					(
+						"<C-e><cmd>lua if vim.api.nvim_get_current_buf() == %d "
+						.. "and vim.fn.pumvisible() == 0 then "
+						.. "require('luasnip').expand_auto() end<cr>"
+					):format(vim.api.nvim_get_current_buf())
+				)
+				return
+			end
 			local cursor = util.get_cursor_0ind()
 			local clear_region = expand_params.clear_region
 				or {

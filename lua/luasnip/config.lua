@@ -124,7 +124,26 @@ c = {
 			end
 		end)
 		if session.config.enable_autosnippets then
-			ls_autocmd("InsertCharPre", function()
+			local has_autocomplete = vim.fn.exists("+autocomplete") == 1
+			ls_autocmd("InsertCharPre", function(event)
+				-- Neovim skips native completion when typeahead is nonempty.
+				-- Keep the existing order if more input is already queued.
+				if
+					has_autocomplete
+					and vim.o.autocomplete
+					and vim.fn.mode() == "i"
+					and vim.fn.getchar(1) == 0
+				then
+					vim.schedule(function()
+						if
+							vim.api.nvim_get_current_buf() == event.buf
+							and vim.fn.mode() == "i"
+						then
+							require("luasnip").expand_auto()
+						end
+					end)
+					return
+				end
 				require("luasnip.util.feedkeys").feedkeys_insert(
 					"<cmd>lua require('luasnip').expand_auto()<cr>"
 				)
