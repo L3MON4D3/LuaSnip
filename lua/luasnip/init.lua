@@ -646,7 +646,7 @@ local function _snip_expand(snippet, opts)
 		)
 	end
 
-	local snip_parent_node = snip:trigger_expand(
+	snip:trigger_expand(
 		session.current_nodes[vim.api.nvim_get_current_buf()],
 		pos_id,
 		env,
@@ -1319,7 +1319,6 @@ function API.activate_node(opts)
 
 	if not node then
 		error("No Snippet at that position")
-		return
 	end
 
 	-- only activate interactive nodes, or nodes that are immediately nested
@@ -1327,7 +1326,6 @@ function API.activate_node(opts)
 	if not node:interactive() then
 		if strict then
 			error("Refusing to activate a non-interactive node.")
-			return
 		else
 			-- fall back to known insertNode.
 			-- snippet.insert_nodes[1] may be preferable, but that is not

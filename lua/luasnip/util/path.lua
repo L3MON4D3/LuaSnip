@@ -22,22 +22,6 @@ function Path.exists(filepath)
 	return uv.fs_stat(filepath) and true or false
 end
 
-function Path.async_read_file(path, callback)
-	uv.fs_open(path, "r", tonumber("0666", 8), function(err, fd)
-		assert(not err, err)
-		uv.fs_fstat(fd, function(err, stat)
-			assert(not err, err)
-			uv.fs_read(fd, stat.size, 0, function(err, buffer)
-				assert(not err, err)
-				uv.fs_close(fd, function(err)
-					assert(not err, err)
-					callback(buffer)
-				end)
-			end)
-		end)
-	end)
-end
-
 ---@param path string
 ---@return string buffer @content of file
 function Path.read_file(path)
@@ -102,14 +86,6 @@ function Path.expand_maybe_nonexisting(filepath, cwd)
 	return real_expanded
 end
 
-function Path.normalize_maybe_nonexisting(filepath, cwd)
-	local real_normalized = Path.normalize(filepath)
-	if not real_normalized then
-		real_normalized = Path.normalize_nonexisting(filepath, cwd)
-	end
-	return real_normalized
-end
-
 ---Return files and directories in path as a list
 ---@param root string
 ---@return string[] files, string[] directories
@@ -147,25 +123,6 @@ function Path.scandir(root)
 		end
 	end
 	return files, dirs
-end
-
----Get basename
----@param filepath string
----@param ext boolean if true, separate the file extension
----@return string, string?
----Example:
----         Path.basename("~/.config/nvim/init.lua") -> init.lua
----         Path.basename("~/.config/nvim/init.lua", true) -> init, lua
-function Path.basename(filepath, ext)
-	local base = filepath
-	if base:find(sep) then
-		base = base:match(("%s([^%s]+)$"):format(sep, sep))
-	end
-	if ext then
-		return base:match("(.*)%.(.+)")
-	else
-		return base
-	end
 end
 
 function Path.extension(fname)

@@ -112,20 +112,6 @@ local function real_zero_node(ast)
 	return real_zero, real_zero_indx, is_copied
 end
 
-local function count_tabstop(ast, tabstop_indx)
-	local count = 0
-
-	predicate_ltr_nodes(ast, function(node)
-		if node.tabstop == tabstop_indx then
-			count = count + 1
-		end
-		-- only stop once all nodes were looked at.
-		return false
-	end)
-
-	return count
-end
-
 local function text_only_placeholder(placeholder)
 	local only_text = true
 

@@ -144,15 +144,6 @@ function M.unescaped_pairs(s, left, right)
 	end
 end
 
-function M.aupatescape(s)
-	if vim.fn.has("win32") == 1 or vim.fn.has("win64") == 1 then
-		-- windows: replace \ with / for au-pattern.
-		s, _ = s:gsub("\\", "/")
-	end
-	local escaped, _ = s:gsub(",", "\\,")
-	return vim.fn.fnameescape(escaped)
-end
-
 function M.sanitize(str)
 	return str:gsub("%\r", "")
 end
@@ -187,14 +178,6 @@ end
 function M.multiline_lower(str)
 	for i, s in ipairs(str) do
 		str[i] = s:lower()
-	end
-end
-
--- modifies strmod
-function M.multiline_append(strmod, strappend)
-	strmod[#strmod] = strmod[#strmod] .. strappend[1]
-	for i = 2, #strappend do
-		table.insert(strmod, strappend[i])
 	end
 end
 

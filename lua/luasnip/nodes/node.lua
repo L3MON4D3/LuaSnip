@@ -50,7 +50,6 @@ function Node:new(o, opts)
 	-- which leads to inaccurate docstrings.
 	o.visible = false
 	o.static_visible = false
-	o.old_text = {}
 	o.visited = false
 	-- override existing keys, might be necessary due to double-init from
 	-- snippetProxy, but shouldn't hurt.
@@ -171,10 +170,6 @@ end
 function Node:get_static_snippetstring()
 	-- if this is not overridden, get_static_text() is a multiline string.
 	return snippet_string.new(self:get_static_text())
-end
-
-function Node:set_old_text()
-	self.old_text = self:get_text()
 end
 
 function Node:exit()
@@ -610,16 +605,6 @@ function Node:leaf()
 		{ types.textNode, types.functionNode, types.insertNode, types.exitNode },
 		self.type
 	)
-end
-
-function Node:parent_of(node)
-	for i = 1, #self.absolute_position do
-		if self.absolute_position[i] ~= node.absolute_position[i] then
-			return false
-		end
-	end
-
-	return true
 end
 
 -- self has to be visible/in the buffer.

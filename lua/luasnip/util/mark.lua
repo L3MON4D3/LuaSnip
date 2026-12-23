@@ -101,31 +101,6 @@ function Mark:copy_pos_gravs(opts)
 	return mark(pos_beg, pos_end, opts)
 end
 
--- opts just like in nvim_buf_set_extmark.
--- opts as first arg bcs. pos are pretty likely to stay the same.
-function Mark:update(opts, pos_begin, pos_end)
-	-- if one is changed, the other is likely as well.
-	if not pos_begin then
-		pos_begin = old_pos_begin
-		if not pos_end then
-			pos_end = old_pos_end
-		end
-	end
-	-- override with new.
-	self.opts = vim.tbl_extend("force", self.opts, opts)
-	vim.api.nvim_buf_set_extmark(
-		0,
-		session.ns_id,
-		pos_begin[1],
-		pos_begin[2],
-		vim.tbl_extend(
-			"force",
-			self.opts,
-			{ id = self.id, end_row = pos_end[1], end_col = pos_end[2] }
-		)
-	)
-end
-
 function Mark:set_opts(opts)
 	local pos_begin, pos_end = self:pos_begin_end_raw()
 	vim.api.nvim_buf_del_extmark(0, session.ns_id, self.id)

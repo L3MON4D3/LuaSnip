@@ -137,17 +137,6 @@ local function set_abs_prio(opts, new_base_prio)
 	return opts
 end
 
-local function child_set_abs_prio(opts, new_base_prio)
-	-- undo previous increase.
-	-- base_prio is initialized with 0.
-	local prio_offset = new_base_prio - opts.base_prio
-	opts.base_prio = new_base_prio
-	for _, node_type in ipairs(types.node_types) do
-		increase_prio(opts[node_type], prio_offset)
-	end
-	return opts
-end
-
 return {
 	clear_invalid = clear_invalid,
 	complete = complete,
@@ -155,5 +144,4 @@ return {
 	extend = extend,
 	child_extend = child_extend,
 	set_abs_prio = set_abs_prio,
-	child_set_abs_prio = child_set_abs_prio,
 }

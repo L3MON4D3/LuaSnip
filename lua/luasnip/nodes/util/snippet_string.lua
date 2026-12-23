@@ -586,8 +586,4 @@ function SnippetString:get_mark_pos(id)
 	end
 end
 
-function SnippetString:clear_marks()
-	self.marks = {}
-end
-
 return M

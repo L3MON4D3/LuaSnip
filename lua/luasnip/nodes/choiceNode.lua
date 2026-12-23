@@ -207,11 +207,6 @@ function ChoiceNode:input_leave(_, dry_run)
 	self.active = false
 end
 
-function ChoiceNode:set_old_text()
-	self.old_text = self:get_text()
-	self.active_choice.old_text = self.old_text
-end
-
 function ChoiceNode:get_static_text()
 	return self.choices[1]:get_static_text()
 end
@@ -255,8 +250,6 @@ end
 function ChoiceNode:update_restore()
 	self.active_choice:update_restore()
 end
-
-function ChoiceNode:setup_choice_jumps() end
 
 function ChoiceNode:find_node(predicate, opts)
 	if self.active_choice then

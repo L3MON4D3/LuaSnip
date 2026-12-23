@@ -1,6 +1,5 @@
 local node_mod = require("luasnip.nodes.node")
 local iNode = require("luasnip.nodes.insertNode")
-local tNode = require("luasnip.nodes.textNode")
 local util = require("luasnip.util.util")
 local ext_util = require("luasnip.util.ext_opts")
 local node_util = require("luasnip.nodes.util")
@@ -9,12 +8,10 @@ local events = require("luasnip.util.events")
 local mark = require("luasnip.util.mark").mark
 local Environ = require("luasnip.util.environ")
 local session = require("luasnip.session")
-local pattern_tokenizer = require("luasnip.util.pattern_tokenizer")
 local dict = require("luasnip.util.dict")
 local snippet_collection = require("luasnip.session.snippet_collection")
 local extend_decorator = require("luasnip.util.extend_decorator")
 local source = require("luasnip.session.snippet_collection.source")
-local loader_util = require("luasnip.loaders.util")
 local trig_engines = require("luasnip.nodes.util.trig_engines")
 
 local true_func = function()
@@ -863,12 +860,6 @@ function Snippet:copy()
 	return util.copy3(self)
 end
 
-function Snippet:del_marks()
-	for _, node in ipairs(self.nodes) do
-		vim.api.nvim_buf_del_extmark(0, session.ns_id, node.mark.id)
-	end
-end
-
 function Snippet:is_interactive(info)
 	for _, node in ipairs(self.nodes) do
 		-- return true if any node depends on another node or is an insertNode.
@@ -1169,15 +1160,6 @@ function Snippet:exit()
 	self.active = false
 end
 
-function Snippet:text_only()
-	for _, node in ipairs(self.nodes) do
-		if node.type ~= types.textNode then
-			return false
-		end
-	end
-	return true
-end
-
 function Snippet:event(event, event_args)
 	-- there are 3 sources of a callback, for a snippetNode:
 	-- self.callbacks[-1], self.node_callbacks, and parent.callbacks[self.pos].
@@ -1213,63 +1195,6 @@ function Snippet:event(event, event_args)
 	})
 
 	return vim.nonnil(cb_res, m1_cb_res, parent_cb_res)
-end
-
-local function nodes_from_pattern(pattern)
-	local nodes = {}
-	local text_active = true
-	local iNode_indx = 1
-	local tokens = pattern_tokenizer.tokenize(pattern)
-	for _, text in ipairs(tokens) do
-		if text_active then
-			nodes[#nodes + 1] = tNode.T(text)
-		else
-			nodes[#nodes + 1] = iNode.I(iNode_indx, text)
-			iNode_indx = iNode_indx + 1
-		end
-		text_active = not text_active
-	end
-	-- This is done so the user ends up at the end of the snippet either way
-	-- and may use their regular expand-key to expand the snippet.
-	-- Autoexpanding doesn't quite work, if the snippet ends with an
-	-- interactive part and the user overrides whatever is put in there, the
-	-- jump to the i(0) may trigger an expansion, and the helper-snippet could
-	-- not easily be removed, as the snippet the user wants to actually use is
-	-- inside of it.
-	-- Because of that it is easier to let the user do the actual expanding,
-	-- but help them on the way to it (by providing an easy way to override the
-	-- "interactive" parts of the pattern-trigger).
-	--
-	-- if even number of nodes, the last is an insertNode (nodes begins with
-	-- textNode and alternates between the two).
-	if #nodes % 2 == 0 then
-		nodes[#nodes] = iNode.I(0, tokens[#tokens])
-	else
-		nodes[#nodes + 1] = iNode.I(0)
-	end
-	return nodes
-end
-
--- only call on actual snippets, snippetNodes don't have trigger.
-function Snippet:get_pattern_expand_helper()
-	if not self.expand_helper_snippet then
-		local nodes = nodes_from_pattern(self.trigger)
-		self.expand_helper_snippet = S(self.trigger, nodes, {
-			callbacks = {
-				[0] = {
-					[events.enter] = function(_)
-						vim.schedule(function()
-							-- Remove this helper snippet as soon as the i(0)
-							-- is reached.
-							require("luasnip").unlink_current()
-						end)
-					end,
-				},
-			},
-		})
-	end
-	-- will be copied in actual expand.
-	return self.expand_helper_snippet
 end
 
 function Snippet:find_node(predicate, opts)

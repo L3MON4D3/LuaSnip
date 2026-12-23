@@ -24,14 +24,6 @@ local function get_current_line_to_cursor()
 	return line_chars_before(get_cursor_0ind())
 end
 
--- delete n chars before cursor, MOVES CURSOR
-local function remove_n_before_cur(n)
-	local cur = get_cursor_0ind()
-	vim.api.nvim_buf_set_text(0, cur[1], cur[2] - n, cur[1], cur[2], { "" })
-	cur[2] = cur[2] - n
-	set_cursor_0ind(cur)
-end
-
 -- in-place modifies the table.
 local function dedent(text, indentstring)
 	-- 2 because 1 shouldn't contain indent.
@@ -100,33 +92,6 @@ end
 
 local function tab_width()
 	return vim.bo.shiftwidth ~= 0 and vim.bo.shiftwidth or vim.bo.tabstop
-end
-
-local function mark_pos_equal(m1, m2)
-	local p1 = vim.api.nvim_buf_get_extmark_by_id(0, session.ns_id, m1, {})
-	local p2 = vim.api.nvim_buf_get_extmark_by_id(0, session.ns_id, m2, {})
-	return p1[1] == p2[1] and p1[2] == p2[2]
-end
-
-local function move_to_mark(id)
-	local new_cur_pos
-	new_cur_pos = vim.api.nvim_buf_get_extmark_by_id(
-		0,
-		session.ns_id,
-		id,
-		{ details = false }
-	)
-	set_cursor_0ind(new_cur_pos)
-end
-
-local function multiline_equal(t1, t2)
-	for i, line in ipairs(t1) do
-		if line ~= t2[i] then
-			return false
-		end
-	end
-
-	return #t1 == #t2
 end
 
 local function word_under_cursor(cur, line)
@@ -245,13 +210,6 @@ local function to_line_table(table_or_string)
 	return line_table
 end
 
-local function find_outer_snippet(node)
-	while node.parent do
-		node = node.parent
-	end
-	return node
-end
-
 local function redirect_filetypes(fts)
 	local snippet_fts = {}
 
@@ -285,13 +243,6 @@ local function get_snippet_filetypes()
 	table.insert(fts, "all")
 
 	return deduplicate(redirect_filetypes(fts))
-end
-
-local function pos_add(p1, p2)
-	return { p1[1] + p2[1], p1[2] + p2[2] }
-end
-local function pos_sub(p1, p2)
-	return { p1[1] - p2[1], p1[2] - p2[2] }
 end
 
 local function pop_front(list)
@@ -455,12 +406,8 @@ end
 return {
 	get_cursor_0ind = get_cursor_0ind,
 	set_cursor_0ind = set_cursor_0ind,
-	move_to_mark = move_to_mark,
-	remove_n_before_cur = remove_n_before_cur,
 	get_current_line_to_cursor = get_current_line_to_cursor,
 	line_chars_before = line_chars_before,
-	mark_pos_equal = mark_pos_equal,
-	multiline_equal = multiline_equal,
 	word_under_cursor = word_under_cursor,
 	put = put,
 	to_string_table = to_string_table,
@@ -473,11 +420,8 @@ return {
 	buffer_comment_chars = buffer_comment_chars,
 	string_wrap = string_wrap,
 	to_line_table = to_line_table,
-	find_outer_snippet = find_outer_snippet,
 	redirect_filetypes = redirect_filetypes,
 	get_snippet_filetypes = get_snippet_filetypes,
-	pos_sub = pos_sub,
-	pos_add = pos_add,
 	deduplicate = deduplicate,
 	pop_front = pop_front,
 	key_sorted_pairs = key_sorted_pairs,

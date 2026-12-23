@@ -127,23 +127,6 @@ local function enter_nodes_between(parent, child, no_move)
 	nodes[#nodes]:input_enter(no_move)
 end
 
-local function select_node(node)
-	local node_begin, node_end = node.mark:pos_begin_end_raw()
-	feedkeys.select_range(node_begin, node_end)
-end
-
-local function print_dict(dict)
-	print(vim.inspect(dict, {
-		process = function(item, path)
-			if path[#path] == "node" or path[#path] == "dependent" then
-				return "node@" .. vim.inspect(item.absolute_position)
-			elseif path[#path] ~= vim.inspect.METATABLE then
-				return item
-			end
-		end,
-	}))
-end
-
 local function init_node_opts(opts)
 	local in_node = {}
 	if not opts then
@@ -1064,8 +1047,6 @@ return {
 	get_nodes_between = get_nodes_between,
 	leave_nodes_between = leave_nodes_between,
 	enter_nodes_between = enter_nodes_between,
-	select_node = select_node,
-	print_dict = print_dict,
 	init_node_opts = init_node_opts,
 	snippet_extend_context = snippet_extend_context,
 	linkable_node = linkable_node,
