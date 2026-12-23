@@ -137,7 +137,6 @@ function RestoreNode:subtree_do(opts)
 			self.parent.snippet.stored[self.key]:subtree_do(opts)
 		end
 	end
-	opts.post(self)
 end
 
 return {

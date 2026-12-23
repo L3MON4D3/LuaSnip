@@ -639,7 +639,6 @@ end
 
 function Node:subtree_do(opts)
 	opts.pre(self)
-	opts.post(self)
 end
 
 function Node:get_snippet()

@@ -170,17 +170,6 @@ function M.multiline_substr(str, from, to)
 	return res
 end
 
-function M.multiline_upper(str)
-	for i, s in ipairs(str) do
-		str[i] = s:upper()
-	end
-end
-function M.multiline_lower(str)
-	for i, s in ipairs(str) do
-		str[i] = s:lower()
-	end
-end
-
 -- turn a row+col-offset for a multiline-string (string[]) (where the column is
 -- given in bytes and 0-based) into an offset (in bytes, 1-based) for
 -- the \n-concatenated version of that string.

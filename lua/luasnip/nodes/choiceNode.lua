@@ -392,7 +392,6 @@ end
 function ChoiceNode:subtree_do(opts)
 	opts.pre(self)
 	self.active_choice:subtree_do(opts)
-	opts.post(self)
 end
 
 function ChoiceNode:subtree_leave_entered()

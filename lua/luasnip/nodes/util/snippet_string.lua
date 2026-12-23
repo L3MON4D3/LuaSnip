@@ -1,4 +1,3 @@
-local str_util = require("luasnip.util.str")
 local util = require("luasnip.util.util")
 
 ---@class SnippetString
@@ -63,7 +62,6 @@ local function gen_snipstr_map(self, map, from_offset)
 						end
 					end
 				end,
-				post = util.nop,
 			})
 			map[v.snip] = snip_str
 			str = str .. snip_str
@@ -160,7 +158,6 @@ function SnippetString:copy()
 					pre = function(node)
 						node.mark:invalidate()
 					end,
-					post = util.nop,
 					do_child_snippets = true,
 				})
 				-- snippet may have been active (for example if captured as an
@@ -376,7 +373,6 @@ local function _replace(self, replacements, snipstr_map)
 						node_from = node_from + node_len
 					end
 				end,
-				post = util.nop,
 			})
 		end
 		-- in lieu of `continue`, we need this bool to check whether we did a replacement yet.
@@ -432,57 +428,31 @@ local function replace(self, replacements)
 	_replace(self, replacements, snipstr_map)
 end
 
-local function upper(self)
+-- apply `fn` to all text in `self`, it may not change the length of the text.
+local function map_text(self, fn)
 	for i, v in ipairs(self) do
 		if v.snip then
 			v.snip:subtree_do({
 				pre = function(node)
-					if node.static_text then
-						if M.isinstance(node.static_text) then
-							upper(node.static_text)
-						else
-							str_util.multiline_upper(node.static_text)
-						end
+					if M.isinstance(node.static_text) then
+						map_text(node.static_text, fn)
+					elseif node.static_text then
+						node.static_text = vim.tbl_map(fn, node.static_text)
 					end
 				end,
-				post = util.nop,
 			})
 		else
-			self[i] = v:upper()
+			self[i] = fn(v)
 		end
 	end
-end
-
-local function lower(self)
-	for i, v in ipairs(self) do
-		if v.snip then
-			v.snip:subtree_do({
-				pre = function(node)
-					if node.static_text then
-						if M.isinstance(node.static_text) then
-							lower(node.static_text)
-						else
-							str_util.multiline_lower(node.static_text)
-						end
-					end
-				end,
-				post = util.nop,
-			})
-		else
-			self[i] = v:lower()
-		end
-	end
+	return self
 end
 
 function SnippetString:lower()
-	local cop = self:copy()
-	lower(cop)
-	return cop
+	return map_text(self:copy(), string.lower)
 end
 function SnippetString:upper()
-	local cop = self:copy()
-	upper(cop)
-	return cop
+	return map_text(self:copy(), string.upper)
 end
 
 -- gsub will preserve snippets as long as a substituted region does not overlap

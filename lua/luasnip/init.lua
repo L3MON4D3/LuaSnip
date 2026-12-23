@@ -318,7 +318,6 @@ local function node_update_dependents_preserve_position(node, current, opts)
 					found_nodes[sd_node.store_id] = sd_node
 				end
 			end,
-			post = util.nop,
 			do_child_snippets = true,
 		})
 

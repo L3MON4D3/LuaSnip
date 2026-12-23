@@ -383,14 +383,7 @@ function InsertNode:get_snippetstring()
 			snippetstring:append_text(
 				str_util.multiline_substr(text, current, snip_from_base_rel)
 			)
-			snippetstring:append_snip(
-				snip,
-				str_util.multiline_substr(
-					text,
-					snip_from_base_rel,
-					snip_to_base_rel
-				)
-			)
+			snippetstring:append_snip(snip)
 			current = snip_to_base_rel
 		end
 	end
@@ -509,7 +502,6 @@ function InsertNode:subtree_do(opts)
 			snip:subtree_do(opts)
 		end
 	end
-	opts.post(self)
 end
 
 return {

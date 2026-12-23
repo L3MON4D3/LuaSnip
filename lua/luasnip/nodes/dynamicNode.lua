@@ -343,7 +343,6 @@ function DynamicNode:subtree_do(opts)
 			self.snip:subtree_do(opts)
 		end
 	end
-	opts.post(self)
 end
 
 return {

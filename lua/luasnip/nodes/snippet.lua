@@ -1421,7 +1421,6 @@ function Snippet:subtree_do(opts)
 	for _, child in ipairs(self.nodes) do
 		child:subtree_do(opts)
 	end
-	opts.post(self)
 end
 
 function Snippet:get_snippet()

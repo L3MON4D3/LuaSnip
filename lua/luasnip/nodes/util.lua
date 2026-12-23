@@ -737,18 +737,6 @@ local function find_node_dependents(node)
 	return nodes
 end
 
-local function node_subtree_do(node, opts)
-	-- provide default-values.
-	if not opts.pre then
-		opts.pre = util.nop
-	end
-	if not opts.post then
-		opts.post = util.nop
-	end
-
-	node:subtree_do(opts)
-end
-
 local function collect_dependents(node, which, static)
 	local dependents_set = {}
 
@@ -771,7 +759,7 @@ local function collect_dependents(node, which, static)
 	end
 	if which.children then
 		-- only collects children in same snippet as node.
-		node_subtree_do(node, {
+		node:subtree_do({
 			pre = function(st_node)
 				-- don't update for self.
 				if st_node == node then
