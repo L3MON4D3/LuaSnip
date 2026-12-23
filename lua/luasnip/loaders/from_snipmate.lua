@@ -1,6 +1,5 @@
 local loader_util = require("luasnip.loaders.util")
 local collection_loader = require("luasnip.loaders.collection_loader")
-local util = require("luasnip.util.util")
 local Path = require("luasnip.util.path")
 local table_of_tables = require("luasnip.util.table").table_of_tables
 local digraph = require("luasnip.util.directed_graph")

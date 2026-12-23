@@ -4,7 +4,6 @@ local loader_util = require("luasnip.loaders.util")
 local session = require("luasnip.session")
 local loader_data = require("luasnip.loaders.data")
 local fs_watchers = require("luasnip.loaders.fs_watchers")
-local log = require("luasnip.util.log").new("loader")
 
 local M = {}
 

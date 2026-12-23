@@ -24,15 +24,6 @@ local function get_current_line_to_cursor()
 	return line_chars_before(get_cursor_0ind())
 end
 
--- in-place modifies the table.
-local function dedent(text, indentstring)
-	-- 2 because 1 shouldn't contain indent.
-	for i = 2, #text do
-		text[i] = text[i]:gsub("^" .. indentstring, "")
-	end
-	return text
-end
-
 -- in-place insert indenstrig before each line.
 local function indent(text, indentstring)
 	for i = 2, #text - 1, 1 do
@@ -345,7 +336,6 @@ return {
 	to_string_table = to_string_table,
 	wrap_nodes = wrap_nodes,
 	pos_equal = pos_equal,
-	dedent = dedent,
 	indent = indent,
 	expand_tabs = expand_tabs,
 	buffer_comment_chars = buffer_comment_chars,

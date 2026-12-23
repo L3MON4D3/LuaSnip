@@ -142,14 +142,6 @@ function Node:jump_from(dir, no_move, dry_run)
 	return neighbour and neighbour:jump_into(dir, no_move, dry_run)
 end
 
-function Node:jumpable(dir)
-	if dir == 1 then
-		return self.next ~= nil
-	else
-		return self.prev ~= nil
-	end
-end
-
 function Node:get_text()
 	if not self.visible then
 		return nil
@@ -349,13 +341,6 @@ function Node:update_restore() end
 -- find_node only needs to check children, self is checked by the parent.
 function Node:find_node()
 	return nil
-end
-
-Node.ext_gravities_active = { false, true }
-
-function Node:insert_to_node_absolute(position)
-	-- this node is a leaf, just return its position
-	return self.absolute_position
 end
 
 function Node:set_dependents() end

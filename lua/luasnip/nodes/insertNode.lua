@@ -22,10 +22,7 @@ local function I(pos, static_text, opts)
 		node = ExitNode:new({
 			pos = pos,
 			mark = nil,
-			dependents = {},
 			type = types.exitNode,
-			-- will only be needed for 0-node, -1-node isn't set with this.
-			ext_gravities_active = { false, false },
 			inner_active = false,
 			input_active = false,
 		}, opts)
@@ -33,7 +30,6 @@ local function I(pos, static_text, opts)
 		node = InsertNode:new({
 			pos = pos,
 			mark = nil,
-			dependents = {},
 			type = types.insertNode,
 			inner_active = false,
 			input_active = false,

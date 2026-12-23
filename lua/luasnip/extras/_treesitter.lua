@@ -1,26 +1,6 @@
 local util = require("luasnip.util.util")
 local tbl = require("luasnip.util.table")
 
--- Inspect node
----@param node TSNode?
----@return string
-local function inspect_node(node)
-	if node == nil then
-		return "nil"
-	end
-
-	local start_row, start_col, end_row, end_col =
-		vim.treesitter.get_node_range(node)
-
-	return ("%s [%d, %d] [%d, %d]"):format(
-		node:type(),
-		start_row,
-		start_col,
-		end_row,
-		end_col
-	)
-end
-
 ---@param bufnr number
 ---@param region LuaSnip.MatchRegion
 ---@return vim.treesitter.LanguageTree, string
@@ -427,7 +407,6 @@ return {
 	find_topmost_parent = find_topmost_parent,
 	find_first_parent = find_first_parent,
 	find_nth_parent = find_nth_parent,
-	inspect_node = inspect_node,
 	captures_iter = captures_iter,
 	builtin_tsnode_selectors = builtin_tsnode_selectors,
 }

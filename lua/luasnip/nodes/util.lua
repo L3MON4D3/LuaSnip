@@ -176,40 +176,6 @@ local function linkable_node(node)
 	return vim.tbl_contains({ types.insertNode, types.exitNode }, node.type)
 end
 
--- mainly used internally, by binarysearch_pos.
--- these are the nodes that are definitely not linkable, there are nodes like
--- dynamicNode or snippetNode that might be linkable, depending on their
--- content. Could look into that to make this more complete, but that does not
--- feel appropriate (higher runtime), most cases should be served well by this
--- heuristic.
-local function non_linkable_node(node)
-	return vim.tbl_contains({ types.textNode, types.functionNode }, node.type)
-end
--- return whether a node is certainly (not) interactive.
--- Coincindentially, the same nodes as (non-)linkable ones, but since there is a
--- semantic difference, use separate names.
-local interactive_node = linkable_node
-local non_interactive_node = non_linkable_node
-
-local function prefer_nodes(prefer_func, reject_func)
-	return function(cmp_mid_to, cmp_mid_from, mid_node)
-		local reject_mid = reject_func(mid_node)
-		local prefer_mid = prefer_func(mid_node)
-
-		-- if we can choose which node to continue in, prefer the one that
-		-- may be linkable/interactive.
-		if cmp_mid_to == 0 and reject_mid then
-			return true, false
-		elseif cmp_mid_from == 0 and reject_mid then
-			return false, true
-		elseif (cmp_mid_to == 0 or cmp_mid_from == 0) and prefer_mid then
-			return false, false
-		else
-			return cmp_mid_to >= 0, cmp_mid_from < 0
-		end
-	end
-end
-
 -- functions for resolving conflicts, if `pos` is on the boundary of two nodes.
 -- Return whether to continue behind or before mid (in that order).
 -- At most one of those may be true, of course.
@@ -220,8 +186,6 @@ local binarysearch_preference = {
 	inside = function(cmp_mid_to, cmp_mid_from, _)
 		return cmp_mid_to > 0, cmp_mid_from < 0
 	end,
-	linkable = prefer_nodes(linkable_node, non_linkable_node),
-	interactive = prefer_nodes(interactive_node, non_interactive_node),
 }
 -- `nodes` is a list of nodes ordered by their occurrence in the buffer.
 -- `pos` is a row-column-tuble, byte-columns, and we return the node the LEFT
@@ -241,29 +205,16 @@ local binarysearch_preference = {
 --   considered inside it. If pos is on the left endpoint, it is considered to be
 --   left of the node, and likewise for the right endpoint.
 --
--- * `boundary_resolve_mode` changes how a position on the boundary of a node
--- is treated:
--- * for `"prefer_linkable/interactive"`, we assume that the nodes in `nodes` are
--- contiguous, and prefer falling into the previous/next node if `pos` is on
--- mid's boundary, and mid is not linkable/interactie.
--- This way, we are more likely to return a node that can handle a new
--- snippet/is interactive.
--- * `"prefer_outside"` makes sense when the nodes are not contiguous, and we'd
--- like to find a position between two nodes.
+-- * `boundary_resolve_mode` (one of `binarysearch_preference`) changes how a
+-- position on the boundary of a node is treated:
+-- * `inside` prefers the node itself.
+-- * `outside` makes sense when the nodes are not contiguous, and we'd like to
+-- find a position between two nodes.
 -- This mode makes sense for finding the snippet a new snippet should be
 -- inserted in, since we'd like to prefer inserting before/after a snippet, if
--- the position is ambiguous.
---
--- In general:
--- These options are useful for making this function more general: When
--- searching in the contiguous nodes of a snippet, we'd like this routine to
--- return any of them (obviously the one pos is inside/or on the border of, and
--- we'd like to prefer returning a node that can be linked), but in no case
--- fail.
--- However! when searching the top-level snippets with the intention of finding
--- the snippet/node a new snippet should be expanded inside, it seems better to
--- shift an existing snippet to the right/left than expand the new snippet
--- inside it (when the expand-point is on the boundary).
+-- the position is ambiguous: when the expand-point is on the boundary, it seems
+-- better to shift an existing snippet to the right/left than expand the new
+-- snippet inside it.
 local function binarysearch_pos(
 	nodes,
 	pos,
@@ -1048,7 +999,6 @@ return {
 	make_args_absolute = make_args_absolute,
 	wrap_args = wrap_args,
 	wrap_context = wrap_context,
-	get_nodes_between = get_nodes_between,
 	leave_nodes_between = leave_nodes_between,
 	enter_nodes_between = enter_nodes_between,
 	select_node = select_node,
@@ -1060,12 +1010,9 @@ return {
 	refocus = refocus,
 	generic_extmarks_valid = generic_extmarks_valid,
 	snippettree_find_undamaged_node = snippettree_find_undamaged_node,
-	interactive_node = interactive_node,
 	root_path = root_path,
 	nodelist_adjust_rgravs = nodelist_adjust_rgravs,
-	find_node_dependents = find_node_dependents,
 	collect_dependents = collect_dependents,
-	node_subtree_do = node_subtree_do,
 	str_args = str_args,
 	store_cursor_node_relative = store_cursor_node_relative,
 	restore_cursor_pos_relative = restore_cursor_pos_relative,

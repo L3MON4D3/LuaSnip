@@ -8,7 +8,6 @@ local SnippetNode = require("luasnip.nodes.snippet").SN
 local extend_decorator = require("luasnip.util.extend_decorator")
 local log = require("luasnip.util.log").new("dynamicNode")
 local describe = require("luasnip.util.log").describe
-local session = require("luasnip.session")
 
 local function D(pos, fn, args, opts)
 	opts = opts or {}

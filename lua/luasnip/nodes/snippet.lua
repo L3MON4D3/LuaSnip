@@ -307,9 +307,7 @@ local function _S(snip, nodes, opts)
 		vim.tbl_extend("error", snip, {
 			nodes = nodes,
 			insert_nodes = {},
-			current_insert = 0,
 			mark = nil,
-			dependents = {},
 			active = false,
 			type = types.snippet,
 			-- dependents_dict is responsible for associating
@@ -424,9 +422,7 @@ function SN(pos, nodes, opts)
 			pos = pos,
 			nodes = util.wrap_nodes(nodes),
 			insert_nodes = {},
-			current_insert = 0,
 			mark = nil,
-			dependents = {},
 			active = false,
 			type = types.snippetNode,
 		}, init_snippetNode_opts(opts)),
@@ -863,16 +859,6 @@ function Snippet:is_interactive(info)
 	return false
 end
 
-function Snippet:dump()
-	for i, node in ipairs(self.nodes) do
-		print(i)
-		print(node.mark.opts.right_gravity, node.mark.opts.end_right_gravity)
-		local from, to = node.mark:pos_begin_end()
-		print(from[1], from[2])
-		print(to[1], to[2])
-	end
-end
-
 function Snippet:put_initial(pos)
 	for _, node in ipairs(self.nodes) do
 		node:put_initial_with_mark(pos)
@@ -1197,14 +1183,6 @@ function Snippet:find_node(predicate, opts)
 		return self.prev
 	end
 	return nil
-end
-
-function Snippet:insert_to_node_absolute(position)
-	if #position == 0 then
-		return self.absolute_position
-	end
-	local insert_indx = table.remove(position, 1)
-	return self.insert_nodes[insert_indx]:insert_to_node_absolute(position)
 end
 
 function Snippet:set_dependents()

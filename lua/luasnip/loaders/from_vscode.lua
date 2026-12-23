@@ -1,4 +1,3 @@
-local util = require("luasnip.util.util")
 local loader_util = require("luasnip.loaders.util")
 local collection_loader = require("luasnip.loaders.collection_loader")
 local Path = require("luasnip.util.path")

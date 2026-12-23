@@ -6,8 +6,6 @@ local events = require("luasnip.util.events")
 local session = require("luasnip.session")
 local sNode = require("luasnip.nodes.snippet").SN
 local extend_decorator = require("luasnip.util.extend_decorator")
-local feedkeys = require("luasnip.util.feedkeys")
-local log = require("luasnip.util.log").new("choice")
 
 ---@class LuaSnip.ChoiceNode.ItemNode: LuaSnip.Node
 
@@ -98,7 +96,6 @@ function ChoiceNode.C(pos, choices, opts)
 		choices = choices,
 		type = types.choiceNode,
 		mark = nil,
-		dependents = {},
 		-- default to true.
 		restore_cursor = opts.restore_cursor,
 	}, opts)
@@ -328,19 +325,6 @@ function ChoiceNode:change_choice(dir, current_node, cursor_restore_data)
 		cursor_restore_data)
 end
 
-function ChoiceNode:copy()
-	local o = vim.deepcopy(self)
-	for i, node in ipairs(self.choices) do
-		if node.type == types.snippetNode or node.type == types.choiceNode then
-			o.choices[i] = node:copy()
-		else
-			setmetatable(o.choices[i], getmetatable(node))
-		end
-	end
-	setmetatable(o, getmetatable(self))
-	return o
-end
-
 function ChoiceNode:exit()
 	self.visible = false
 	if self.active_choice then
@@ -362,14 +346,6 @@ end
 
 function ChoiceNode:store()
 	self.active_choice:store()
-end
-
-function ChoiceNode:insert_to_node_absolute(position)
-	if #position == 0 then
-		return self.absolute_position
-	end
-	local front = table.remove(position, 1)
-	return self.choices[front]:insert_to_node_absolute(position)
 end
 
 function ChoiceNode:set_dependents()

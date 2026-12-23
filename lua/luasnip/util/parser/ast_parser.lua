@@ -6,7 +6,6 @@ local fNode = require("luasnip.nodes.functionNode")
 local cNode = require("luasnip.nodes.choiceNode")
 local dNode = require("luasnip.nodes.dynamicNode")
 local sNode = require("luasnip.nodes.snippet")
-local functions = require("luasnip.util.functions")
 local session = require("luasnip.session")
 local util = require("luasnip.util.util")
 
