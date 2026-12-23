@@ -1721,4 +1721,29 @@ describe("snippets_basic", function()
 			]])
 		)
 	end)
+
+	it("jsregexp is only searched when it is needed, and only once.", function()
+		assert.eq(
+			{ 0, 1 },
+			exec_lua([[
+				-- not available in this test.
+				local searched = 0
+				local old_require = require
+				require = function(modulename)
+					if modulename == "jsregexp" then
+						searched = searched + 1
+					end
+					return old_require(modulename)
+				end
+
+				ls.add_snippets("all", { s("plain", { t"x" }) })
+				local before = searched
+				for _ = 1, 3 do
+					s({ trig = "a+", trigEngine = "ecma" }, { t"x" })
+					ls.parser.parse_snippet("a", "$1 ${1/a/b/}")
+				end
+				return { before, searched }
+			]])
+		)
+	end)
 end)

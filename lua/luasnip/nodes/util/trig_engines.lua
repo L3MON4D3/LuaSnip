@@ -1,4 +1,4 @@
-local jsregexp_compile_safe = require("luasnip.util.jsregexp")
+local util = require("luasnip.util.util")
 
 -- generate nil-opts-instances here, and save them.
 -- This is to prevent generating 100s of the exact same function.
@@ -72,34 +72,32 @@ local function match_pattern(_, opts)
 end
 default_match_pattern = match_pattern(nil, {})
 
-local ecma_engine
-if jsregexp_compile_safe then
-	ecma_engine = function(trig, opts)
-		local trig_compiled, err_maybe = jsregexp_compile_safe(trig .. "$", "")
-		if not trig_compiled then
-			error(("Error while compiling regex: %s"):format(err_maybe))
-		end
-
-		return function(line_to_cursor, _)
-			line_to_cursor = apply_common_opts(line_to_cursor, opts)
-
-			-- get first (and very likely only, since we appended the "$") match.
-			local match = trig_compiled:exec(line_to_cursor)
-			if match then
-				-- return full match, and all groups.
-				local groups = {}
-				for group_idx, capture in ipairs(match) do
-					groups[group_idx] = capture
-				end
-				return line_to_cursor:sub(match.index), groups
-			else
-				return nil
-			end
-		end
+local function match_ecma(trig, opts)
+	local jsregexp_compile_safe = util.get_jsregexp()
+	if not jsregexp_compile_safe then
+		return match_plain(trig, opts)
 	end
-else
-	ecma_engine = function(x, opts)
-		return match_plain(x, opts)
+
+	local trig_compiled, err_maybe = jsregexp_compile_safe(trig .. "$", "")
+	if not trig_compiled then
+		error(("Error while compiling regex: %s"):format(err_maybe))
+	end
+
+	return function(line_to_cursor, _)
+		line_to_cursor = apply_common_opts(line_to_cursor, opts)
+
+		-- get first (and very likely only, since we appended the "$") match.
+		local match = trig_compiled:exec(line_to_cursor)
+		if match then
+			-- return full match, and all groups.
+			local groups = {}
+			for group_idx, capture in ipairs(match) do
+				groups[group_idx] = capture
+			end
+			return line_to_cursor:sub(match.index), groups
+		else
+			return nil
+		end
 	end
 end
 
@@ -133,6 +131,6 @@ default_match_vim = match_vim(nil, {})
 return {
 	plain = match_plain,
 	pattern = match_pattern,
-	ecma = ecma_engine,
+	ecma = match_ecma,
 	vim = match_vim,
 }

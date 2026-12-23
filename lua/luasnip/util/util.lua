@@ -318,6 +318,19 @@ local function copy3(obj, seen)
 	return setmetatable(res, getmetatable(obj))
 end
 
+local jsregexp
+--- Get the function for compiling ecma-regexes, or `false` if jsregexp is not
+--- available.
+--- The library is only loaded once it is needed. The result has to be stored
+--- here since `require` does not remember modules that return `false`.
+--- @return function|false
+local function get_jsregexp()
+	if jsregexp == nil then
+		jsregexp = require("luasnip.util.jsregexp")
+	end
+	return jsregexp
+end
+
 return {
 	get_cursor_0ind = get_cursor_0ind,
 	set_cursor_0ind = set_cursor_0ind,
@@ -347,4 +360,5 @@ return {
 	pos_from_offset = pos_from_offset,
 	shallow_copy = shallow_copy,
 	copy3 = copy3,
+	get_jsregexp = get_jsregexp,
 }

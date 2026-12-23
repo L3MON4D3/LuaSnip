@@ -3,7 +3,6 @@ local types = Ast.node_type
 local util = require("luasnip.util.util")
 local Str = require("luasnip.util.str")
 local log = require("luasnip.util.log").new("parser")
-local jsregexp_compile_safe = require("luasnip.util.jsregexp")
 
 local directed_graph = require("luasnip.util.directed_graph")
 
@@ -273,6 +272,7 @@ local function apply_transform_format(nodes, match)
 end
 
 function M.apply_transform(transform)
+	local jsregexp_compile_safe = util.get_jsregexp()
 	if jsregexp_compile_safe then
 		local reg_compiled, err =
 			jsregexp_compile_safe(transform.pattern, transform.option)
