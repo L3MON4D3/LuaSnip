@@ -5,23 +5,17 @@ local session = require("luasnip.session")
 local snippet_collection = require("luasnip.session.snippet_collection")
 local log = require("luasnip.util.log").new("loaders")
 
+--- Split the content of a file into lines, regardless of its line-endings (dos,
+--- unix or mac).
 local function split_lines(filestring)
-	local newline_code
-	if vim.endswith(filestring, "\r\n") then -- dos
-		newline_code = "\r\n"
-	elseif vim.endswith(filestring, "\r") then -- mac
-		-- both mac and unix-files contain a trailing newline which would lead
-		-- to an additional empty line being read (\r, \n _terminate_ lines, they
-		-- don't _separate_ them)
-		newline_code = "\r"
-		filestring = filestring:sub(1, -2)
-	elseif vim.endswith(filestring, "\n") then -- unix
-		newline_code = "\n"
-		filestring = filestring:sub(1, -2)
-	else -- dos
-		newline_code = "\r\n"
+	local lines =
+		vim.split(filestring:gsub("\r\n?", "\n"), "\n", { plain = true })
+	-- in mac- and unix-files, \r and \n _terminate_ lines, they don't _separate_
+	-- them, so there is no additional empty line after the last one.
+	if lines[#lines] == "" and not vim.endswith(filestring, "\r\n") then
+		lines[#lines] = nil
 	end
-	return vim.split(filestring, newline_code, { plain = true })
+	return lines
 end
 
 local function non_nil(v)
