@@ -144,28 +144,29 @@ local function add_file_snippets(ft, filename, snippets, autosnippets, add_opts)
 	)
 end
 
-local function normalize_opts(opts)
-	opts = opts or {}
-
-	local paths = opts.paths
+--- @param paths string[]|string? list of paths, may be comma-separated.
+--- @return string[]?
+local function normalize_paths(paths)
 	if type(paths) == "string" then
 		paths = vim.split(paths, ",")
 	end
+	-- don't interpret an empty path (for example due to a trailing comma) as the
+	-- current directory.
+	return paths
+		and vim.tbl_filter(function(path)
+			return path ~= ""
+		end, paths)
+end
 
-	local add_opts = make_add_opts(opts)
-	local include = opts.include
-	local exclude = opts.exclude
-	local lazy_paths = opts.lazy_paths or {}
-	if type(lazy_paths) == "string" then
-		lazy_paths = vim.split(lazy_paths, ",")
-	end
+local function normalize_opts(opts)
+	opts = opts or {}
 
 	return {
-		paths = paths,
-		lazy_paths = lazy_paths,
-		include = include,
-		exclude = exclude,
-		add_opts = add_opts,
+		paths = normalize_paths(opts.paths),
+		lazy_paths = normalize_paths(opts.lazy_paths) or {},
+		include = opts.include,
+		exclude = opts.exclude,
+		add_opts = make_add_opts(opts),
 		-- the default is set in fs_watchers.
 		fs_event_providers = opts.fs_event_providers,
 	}

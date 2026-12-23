@@ -1173,4 +1173,25 @@ describe("loaders:", function()
 			)
 		)
 	end)
+
+	it("empty paths are not interpreted as the current directory.", function()
+		for _, lazy_paths in ipairs({ "", { "" }, "," }) do
+			assert.eq(
+				0,
+				exec_lua(
+					[[
+						local lazy_paths, dir = ...
+						vim.fn.chdir(dir)
+						require("luasnip.loaders.from_lua").load({
+							paths = {}, lazy_paths = lazy_paths
+						})
+						return #require("luasnip.loaders.data").lua_collections
+					]],
+					lazy_paths,
+					os.getenv("LUASNIP_SOURCE")
+						.. "/tests/data/lua-snippets/luasnippets"
+				)
+			)
+		end
+	end)
 end)
