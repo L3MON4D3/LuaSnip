@@ -75,34 +75,29 @@ local by_id = setmetatable({}, {
 
 -- ft: any filetype, optional.
 function M.clear_snippets(ft)
-	if ft then
-		-- remove all ft-(auto)snippets for all priorities.
+	for type, type_snippets in pairs(by_prio) do
 		-- set to empty table so we won't need to rebuild/clear the order-table.
-		for _, prio in ipairs(by_prio.snippets.order) do
-			by_prio.snippets[prio][ft] = {}
-		end
-		for _, prio in ipairs(by_prio.autosnippets.order) do
-			by_prio.autosnippets[prio][ft] = {}
+		for _, prio in ipairs(type_snippets.order) do
+			if ft then
+				type_snippets[prio][ft] = nil
+			else
+				type_snippets[prio] = table_of_tables()
+			end
 		end
 
-		by_ft.snippets[ft] = nil
-		by_ft.autosnippets[ft] = nil
+		if ft then
+			by_ft[type][ft] = nil
+		else
+			by_ft[type] = table_of_tables()
+		end
+	end
 
-		for key, _ in pairs(by_key) do
-			by_key[key][ft] = nil
+	if ft then
+		for _, key_snippets in pairs(by_key) do
+			key_snippets[ft] = nil
 		end
 	else
-		-- remove all (auto)snippets for all priorities.
-		for _, prio in ipairs(by_prio.snippets.order) do
-			by_prio.snippets[prio] = table_of_tables()
-		end
-		for _, prio in ipairs(by_prio.autosnippets.order) do
-			by_prio.autosnippets[prio] = table_of_tables()
-		end
-
 		by_key = {}
-		by_ft.snippets = table_of_tables()
-		by_ft.autosnippets = table_of_tables()
 	end
 end
 
@@ -111,7 +106,7 @@ function M.match_snippet(line, fts, type)
 
 	for prio_by_ft in prio_iter(type) do
 		for _, ft in ipairs(fts) do
-			for _, snip in ipairs(prio_by_ft[ft] or {}) do
+			for _, snip in ipairs(prio_by_ft[ft]) do
 				expand_params = snip:matches(line)
 				if expand_params then
 					-- return matching snippet and table with expand-parameters.
@@ -137,10 +132,8 @@ local function without_invalidated(snippets_by_ft)
 end
 
 function M.clean_invalidated(opts)
-	if opts.inv_limit then
-		if M.invalidated_count <= opts.inv_limit then
-			return
-		end
+	if opts.inv_limit and M.invalidated_count <= opts.inv_limit then
+		return
 	end
 
 	-- remove invalidated snippets from all tables.
@@ -200,15 +193,14 @@ function M.add_snippets(snippets, opts)
 		for _, addable in ipairs(ft_snippets) do
 			for _, snip in ipairs(addable:retrieve_all()) do
 				local snip_prio = opts.override_priority
-					or (snip.priority and snip.priority)
+					or snip.priority
 					or opts.default_priority
 					or 1000
 
 				snip.effective_priority = snip_prio
 
 				-- if snippetType undefined by snippet, take default value from opts
-				local snip_type = snip.snippetType ~= nil and snip.snippetType
-					or opts.type
+				local snip_type = snip.snippetType or opts.type
 				assert(
 					snip_type == "autosnippets" or snip_type == "snippets",
 					"snippetType must be either 'autosnippets' or 'snippets', was "
@@ -255,15 +247,9 @@ function M.get_id_snippet(id)
 end
 
 local function get_all_snippet_fts()
-	local ft_set = {}
-	for ft, _ in pairs(by_ft.snippets) do
-		ft_set[ft] = true
-	end
-	for ft, _ in pairs(by_ft.autosnippets) do
-		ft_set[ft] = true
-	end
-
-	return vim.tbl_keys(ft_set)
+	return vim.tbl_keys(
+		vim.tbl_extend("keep", by_ft.snippets, by_ft.autosnippets)
+	)
 end
 
 -- modules that want to call refresh_notify probably also want to notify others

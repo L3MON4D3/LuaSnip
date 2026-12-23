@@ -67,14 +67,8 @@ local function extend_load_ft(extend_fts)
 	end
 
 	return function(bufnr)
-		local fts = vim.split(
-			vim.api.nvim_get_option_value("filetype", { buf = bufnr }),
-			".",
-			{ plain = true }
-		)
 		local res = {}
-
-		for _, ft in ipairs(fts) do
+		for _, ft in ipairs(from_filetype_load(bufnr)) do
 			vim.list_extend(res, extend_fts[ft])
 		end
 

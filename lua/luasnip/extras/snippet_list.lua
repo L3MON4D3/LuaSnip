@@ -18,31 +18,6 @@ end
 local win_opts = { foldmethod = "indent" }
 local buf_opts = { filetype = "lua" }
 
-local function set_win_opts(win, opts)
-	for opt, val in pairs(opts) do
-		vim.api.nvim_set_option_value(opt, val, { win = win })
-	end
-end
-
-local function set_buf_opts(buf, opts)
-	for opt, val in pairs(opts) do
-		vim.api.nvim_set_option_value(opt, val, { buf = buf })
-	end
-end
-
-local function make_scratch_buf(buf)
-	local opts = {
-		buftype = "nofile",
-		bufhidden = "wipe",
-		buflisted = false,
-		swapfile = false,
-		modified = false,
-		modeline = false,
-	}
-
-	set_buf_opts(buf, opts)
-end
-
 local function display_split(opts)
 	opts = opts or {}
 	opts.win_opts = opts.win_opts or win_opts
@@ -56,24 +31,33 @@ local function display_split(opts)
 		-- get buf and win handle
 		local buf = vim.api.nvim_get_current_buf()
 		local win = vim.api.nvim_get_current_win()
+		local buf_options = vim.bo[buf]
 
 		-- make scratch buffer
 		vim.api.nvim_buf_set_name(buf, opts.get_name(buf))
-		make_scratch_buf(buf)
+		buf_options.buftype = "nofile"
+		buf_options.bufhidden = "wipe"
+		buf_options.buflisted = false
+		buf_options.swapfile = false
+		buf_options.modeline = false
 
 		-- disable diagnostics
 		vim.diagnostic.enable(false, { bufnr = buf })
 
 		-- set any extra win and buf opts
-		set_win_opts(win, opts.win_opts)
-		set_buf_opts(buf, opts.buf_opts)
+		for opt, val in pairs(opts.win_opts) do
+			vim.wo[win][opt] = val
+		end
+		for opt, val in pairs(opts.buf_opts) do
+			buf_options[opt] = val
+		end
 
 		-- dump snippets
 		local replacement = vim.split(printer_result, "\n")
 		vim.api.nvim_buf_set_lines(buf, 0, 0, false, replacement)
 
 		-- make it unmodifiable at this point
-		vim.api.nvim_set_option_value("modifiable", false, { buf = buf })
+		buf_options.modifiable = false
 	end
 end
 

@@ -11,15 +11,13 @@ local matches = {
 
 local function wrap_resolve_expand_params(match_pattern, user_resolve)
 	return function(snippet, line_to_cursor, match, captures)
-		if line_to_cursor:sub(1, -1 - #match):match(match_pattern) == nil then
+		local postfix_match =
+			line_to_cursor:sub(1, -1 - #match):match(match_pattern)
+		if not postfix_match then
 			return nil
 		end
 
 		local pos = util.get_cursor_0ind()
-		local line_to_cursor_except_match =
-			line_to_cursor:sub(1, #line_to_cursor - #match)
-		local postfix_match = line_to_cursor_except_match:match(match_pattern)
-			or ""
 		local res = {
 			clear_region = {
 				from = { pos[1], pos[2] - #postfix_match - #match },

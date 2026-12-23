@@ -180,10 +180,7 @@ local function format_nodes(str, nodes, opts)
 	-- allow to pass a single node
 	nodes = util.wrap_nodes(nodes)
 
-	-- optimization: avoid splitting multiple times
-	local lines = nil
-
-	lines = vim.split(str, "\n", { plain = true })
+	local lines = vim.split(str, "\n", { plain = true })
 	Str.process_multiline(lines, opts)
 	str = table.concat(lines, "\n")
 

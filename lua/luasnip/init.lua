@@ -4,7 +4,6 @@ end
 
 local util = require("luasnip.util.util")
 local lazy_table = require("luasnip.util.lazy_table")
-local types = require("luasnip.util.types")
 local node_util = require("luasnip.nodes.util")
 local feedkeys = require("luasnip.util.feedkeys")
 

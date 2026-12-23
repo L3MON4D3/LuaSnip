@@ -36,31 +36,29 @@ local function clear_invalid(opts)
 end
 
 local function _complete_ext_opts(ext_opts)
-	if not ext_opts then
-		ext_opts = {}
-	end
+	ext_opts = ext_opts or {}
 	ext_opts.snippet_passive = ext_opts.snippet_passive or {}
 	ext_opts.passive = vim.tbl_extend(
 		"keep",
 		ext_opts.passive or shared_empty_table,
-		ext_opts.snippet_passive or shared_empty_table
+		ext_opts.snippet_passive
 	)
 	-- both unvisited and visited inherit from passive.
 	ext_opts.unvisited = vim.tbl_extend(
 		"keep",
 		ext_opts.unvisited or shared_empty_table,
-		ext_opts.passive or shared_empty_table
+		ext_opts.passive
 	)
 	ext_opts.visited = vim.tbl_extend(
 		"keep",
 		ext_opts.visited or shared_empty_table,
-		ext_opts.passive or shared_empty_table
+		ext_opts.passive
 	)
 	-- active inherits from visited.
 	ext_opts.active = vim.tbl_extend(
 		"keep",
 		ext_opts.active or shared_empty_table,
-		ext_opts.visited or shared_empty_table
+		ext_opts.visited
 	)
 
 	for _, state in ipairs(states) do

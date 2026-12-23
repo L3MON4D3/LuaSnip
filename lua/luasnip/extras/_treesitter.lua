@@ -103,44 +103,61 @@ local function captures_iter(captures)
 	return function(query, match_iter)
 		local current_match
 		local current_capture_id
-		local iter
-		local pattern
 
-		iter = function()
-			-- if there is no current match to continue,
-			if not current_match then
-				pattern, current_match, _ = match_iter()
-
-				-- occurs once there are no more matches.
-				if not pattern then
-					return nil
-				end
-			end
+		return function()
 			while true do
+				-- if there is no current match to continue, get the next one.
+				if not current_match then
+					local pattern
+					pattern, current_match = match_iter()
+					-- occurs once there are no more matches.
+					if not pattern then
+						return nil
+					end
+				end
+
 				local capture
 				current_capture_id, capture =
 					next(current_match, current_capture_id)
 				if not current_capture_id then
-					break
-				end
-
-				local capture_name = query.captures[current_capture_id]
-
-				if capture_map[capture_name] then
+					-- iterated over all captures of the current match.
+					current_match = nil
+				elseif capture_map[query.captures[current_capture_id]] then
 					-- a capture may match multiple nodes, use the last one.
 					return current_match, capture[#capture]
 				end
 			end
-
-			-- iterated over all captures of the current match, reset it to
-			-- retrieve the next match in the recursion.
-			current_match = nil
-
-			-- tail-call-optimization! :fingers_crossed:
-			return iter()
 		end
+	end
+end
 
-		return iter
+-- select the node for which `is_better(cmp)` holds, where cmp is the result of
+-- comparing its start with the start of the best node so far.
+local function select_by_start(is_better)
+	return function()
+		local best_node
+		local best_node_match
+		local best_node_start
+
+		return {
+			record = function(match, node)
+				local start_row, start_col = vim.treesitter.get_node_range(node)
+				local start = { start_row, start_col }
+				if
+					not best_node
+					or is_better(util.pos_cmp(start, best_node_start))
+				then
+					best_node = node
+					best_node_match = match
+					best_node_start = start
+				end
+				-- don't abort, have to see all potential nodes.
+				return false
+			end,
+			retrieve = function()
+				return best_node_match, best_node
+			end,
+		}
 	end
 end
 
@@ -160,66 +177,13 @@ local builtin_tsnode_selectors = {
 			end,
 		}
 	end,
-	shortest = function()
-		local best_node
-		local best_node_match
-
-		-- end is already equal, only have to compare start.
-		local best_node_start
-		return {
-			record = function(match, node)
-				local start_row, start_col, _, _ =
-					vim.treesitter.get_node_range(node)
-				if
-					(best_node == nil)
-					or (start_row > best_node_start[1])
-					or (
-						start_row == best_node_start[1]
-						and start_col > best_node_start[2]
-					)
-				then
-					best_node = node
-					best_node_match = match
-					best_node_start = { start_row, start_col }
-				end
-				-- don't abort, have to see all potential nodes to find shortest match.
-				return false
-			end,
-			retrieve = function()
-				return best_node_match, best_node
-			end,
-		}
-	end,
-	longest = function()
-		local best_node
-		local best_node_match
-
-		-- end is already equal, only have to compare start.
-		local best_node_start
-		return {
-			record = function(match, node)
-				local start_row, start_col, _, _ =
-					vim.treesitter.get_node_range(node)
-				if
-					(best_node == nil)
-					or (start_row < best_node_start[1])
-					or (
-						start_row == best_node_start[1]
-						and start_col < best_node_start[2]
-					)
-				then
-					best_node = node
-					best_node_match = match
-					best_node_start = { start_row, start_col }
-				end
-				-- don't abort, have to see all potential nodes to find longest match.
-				return false
-			end,
-			retrieve = function()
-				return best_node_match, best_node
-			end,
-		}
-	end,
+	-- end is already equal, only have to compare start.
+	shortest = select_by_start(function(cmp)
+		return cmp > 0
+	end),
+	longest = select_by_start(function(cmp)
+		return cmp < 0
+	end),
 }
 
 ---@class LuaSnip.extra.TSParser
@@ -345,59 +309,39 @@ end
 ---@param matcher fun(node:TSNode):boolean|nil
 ---@return TSNode?
 local function find_nth_parent(root, n, matcher)
-	local parent = root
-	matcher = matcher or function()
-		return true
-	end
-	local i = 0
-	while i < n do
-		if not parent or not matcher(parent) then
+	matcher = matcher or util.yes
+	local node = root
+	for _ = 1, n do
+		if not node or not matcher(node) then
 			return nil
 		end
-		parent = parent:parent()
-		i = i + 1
+		node = node:parent()
 	end
-	if not parent or not matcher(parent) then
-		return nil
-	end
-	return parent
+	return node and matcher(node) and node or nil
 end
 
 ---@param root TSNode
 ---@param matcher fun(node:TSNode):boolean|nil
 local function find_topmost_parent(root, matcher)
-	---@param node TSNode?
-	---@return TSNode?
-	local function _impl(node)
-		if node == nil then
-			return nil
+	local topmost
+	local node = root
+	while node do
+		if not matcher or matcher(node) then
+			topmost = node
 		end
-		local current = nil
-		if matcher == nil or matcher(node) then
-			current = node
-		end
-		return vim.nonnil(_impl(node:parent()), current)
+		node = node:parent()
 	end
-
-	return _impl(root)
+	return topmost
 end
 
 ---@param root TSNode
 ---@param matcher fun(node:TSNode):boolean|nil
 local function find_first_parent(root, matcher)
-	---@param node TSNode?
-	---@return TSNode?
-	local function _impl(node)
-		if node == nil then
-			return nil
-		end
-		if matcher == nil or matcher(node) then
-			return node
-		end
-		return _impl(node:parent())
+	local node = root
+	while node and matcher and not matcher(node) do
+		node = node:parent()
 	end
-
-	return _impl(root)
+	return node
 end
 
 return {

@@ -1,15 +1,14 @@
 local builtin_namespace = require("luasnip.util._builtin_vars")
+local list_to_set = require("luasnip.util.table").list_to_set
 
 local function tbl_to_lazy_env(tbl)
-	local function wrapper(varname)
-		local val_ = tbl[varname]
-		if type(val_) == "function" then
-			return val_()
+	return function(varname)
+		local val = tbl[varname]
+		if type(val) == "function" then
+			return val()
 		end
-		return val_
+		return val
 	end
-
-	return wrapper
 end
 
 local namespaces = {}
@@ -39,30 +38,21 @@ function Environ.is_table(var_fullname)
 	return nmsp.is_table(varname)
 end
 
-function Environ:new(info, o)
-	o = o or {}
-	setmetatable(o, self)
+function Environ:new(info)
+	local o = setmetatable({}, self)
 	vim.list_extend(info, info.pos) -- For compatibility with old user defined namespaces
 
 	for ns_name, ns in pairs(namespaces) do
-		local eager_vars = {}
-		if ns.init then
-			eager_vars = ns.init(info)
-		end
+		local eager_vars = ns.init and ns.init(info) or {}
 		for _, eager in ipairs(ns.eager) do
 			if not eager_vars[eager] then
 				eager_vars[eager] = ns.vars(eager)
 			end
 		end
 
-		local prefix = ""
-		if ns_name ~= "" then
-			prefix = ns_name .. "_"
-		end
-
+		local prefix = ns_name ~= "" and ns_name .. "_" or ""
 		for name, val in pairs(eager_vars) do
-			name = prefix .. name
-			rawset(o, name, val)
+			rawset(o, prefix .. name, val)
 		end
 	end
 	return o
@@ -105,11 +95,7 @@ local function _env_namespace(name, opts)
 
 	-- If type is function we don't have to override it
 	if type_of_it == "table" then
-		local is_table_set = {}
-
-		for _, key in ipairs(multiline_vars) do
-			is_table_set[key] = true
-		end
+		local is_table_set = list_to_set(multiline_vars)
 
 		opts.is_table = function(key)
 			return is_table_set[key] or false
@@ -168,11 +154,9 @@ end
 
 local fake_env = {
 	__index = function(tbl, key)
-		local var
+		local var = "$" .. key
 		if Environ.is_table(key) then
-			var = { "$" .. key }
-		else
-			var = "$" .. key
+			var = { var }
 		end
 		rawset(tbl, key, var)
 		return var
@@ -180,9 +164,7 @@ local fake_env = {
 }
 
 function Environ.fake()
-	local o = {}
-	setmetatable(o, fake_env)
-	return o
+	return setmetatable({}, fake_env)
 end
 
 return Environ

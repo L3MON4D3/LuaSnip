@@ -215,6 +215,12 @@ local function generate_resolve_expand_param(match_tsnode, user_resolver)
 	end
 end
 
+-- whether node ends just in front of pos.
+local function ends_at(node, pos)
+	local _, _, end_row, end_col = node:range(false)
+	return end_row == pos[1] and end_col == pos[2]
+end
+
 local function generate_simple_parent_lookup_function(lookup_fun)
 	---@param types string|string[]
 	---@return LuaSnip.extra.MatchTSNodeFunc
@@ -230,18 +236,8 @@ local function generate_simple_parent_lookup_function(lookup_fun)
 				return
 			end
 
-			---@param node TSNode
-			local check_node_exclude_pos = function(node)
-				local _, _, end_row, end_col = node:range(false)
-				return end_row == pos[1] and end_col == pos[2]
-			end
-			---@param node TSNode
-			local check_node_type = function(node)
-				return type_checker[node:type()]
-			end
-
 			local prefix_node = lookup_fun(root, function(node)
-				return check_node_type(node) and check_node_exclude_pos(node)
+				return type_checker[node:type()] and ends_at(node, pos)
 			end)
 			if prefix_node == nil then
 				return nil, nil
@@ -262,13 +258,10 @@ local function find_nth_parent(n)
 			return
 		end
 
-		---@param node TSNode
-		local check_node_exclude_pos = function(node)
-			local _, _, end_row, end_col = node:range(false)
-			return end_row == pos[1] and end_col == pos[2]
-		end
-
-		return {}, ts.find_nth_parent(inner_node, n, check_node_exclude_pos)
+		return {},
+			ts.find_nth_parent(inner_node, n, function(node)
+				return ends_at(node, pos)
+			end)
 	end
 end
 
@@ -282,11 +275,9 @@ local function treesitter_postfix(context, nodes, opts)
 	context.wordTrig = false
 
 	---@type LuaSnip.extra.MatchTSNodeFunc
-	local match_tsnode_func
-	if type(context.matchTSNode) == "function" then
-		match_tsnode_func = context.matchTSNode
-	else
-		match_tsnode_func = generate_match_tsnode_func(context.matchTSNode)
+	local match_tsnode_func = context.matchTSNode
+	if type(match_tsnode_func) ~= "function" then
+		match_tsnode_func = generate_match_tsnode_func(match_tsnode_func)
 	end
 
 	local expand_params_resolver = generate_resolve_expand_param(
