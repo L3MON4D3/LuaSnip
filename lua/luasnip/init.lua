@@ -1244,7 +1244,6 @@ function API.add_snippets(ft, snippets, opts)
 	util.validate("opts", opts, { "table", "nil" })
 
 	opts = opts or {}
-	opts.refresh_notify = opts.refresh_notify or true
 
 	-- when ft is nil, snippets already use this format.
 	if ft then
@@ -1262,7 +1261,7 @@ function API.add_snippets(ft, snippets, opts)
 		default_priority = opts.default_priority,
 	})
 
-	if opts.refresh_notify then
+	if util.if_nil(opts.refresh_notify, true) then
 		for ft_, _ in pairs(snippets) do
 			API.refresh_notify(ft_)
 		end

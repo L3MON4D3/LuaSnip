@@ -421,9 +421,8 @@ end
 
 function Node:get_buf_position(opts)
 	opts = opts or {}
-	local raw = opts.raw ~= nil and opts.raw or true
 
-	if raw then
+	if util.if_nil(opts.raw, true) then
 		return self.mark:pos_begin_end_raw()
 	else
 		return self.mark:pos_begin_end()
