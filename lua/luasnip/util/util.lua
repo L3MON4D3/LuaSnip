@@ -90,10 +90,6 @@ local function expand_tabs(text, tabwidth, parent_indent_displaycolumns)
 	return text
 end
 
-local function tab_width()
-	return vim.bo.shiftwidth ~= 0 and vim.bo.shiftwidth or vim.bo.tabstop
-end
-
 local function word_under_cursor(cur, line)
 	local ind_start = 1
 	local ind_end = #line
@@ -220,19 +216,6 @@ local function redirect_filetypes(fts)
 	return snippet_fts
 end
 
-local function deduplicate(list)
-	vim.validate("list", list, "table")
-	local ret = {}
-	local contains = {}
-	for _, v in ipairs(list) do
-		if not contains[v] then
-			table.insert(ret, v)
-			contains[v] = true
-		end
-	end
-	return ret
-end
-
 ---Returns the list of filetypes that are considered for the current buffer, in
 ---order of priority.
 ---@return string[]
@@ -242,7 +225,7 @@ local function get_snippet_filetypes()
 	-- add all last.
 	table.insert(fts, "all")
 
-	return deduplicate(redirect_filetypes(fts))
+	return vim.list.unique(redirect_filetypes(fts))
 end
 
 local function pop_front(list)
@@ -416,13 +399,11 @@ return {
 	dedent = dedent,
 	indent = indent,
 	expand_tabs = expand_tabs,
-	tab_width = tab_width,
 	buffer_comment_chars = buffer_comment_chars,
 	string_wrap = string_wrap,
 	to_line_table = to_line_table,
 	redirect_filetypes = redirect_filetypes,
 	get_snippet_filetypes = get_snippet_filetypes,
-	deduplicate = deduplicate,
 	pop_front = pop_front,
 	key_sorted_pairs = key_sorted_pairs,
 	id = id,

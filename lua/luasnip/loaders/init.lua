@@ -106,7 +106,7 @@ function M.edit_snippet_files(opts)
 		all_fts,
 		loader_util.get_load_fts(vim.api.nvim_get_current_buf())
 	)
-	all_fts = util.deduplicate(all_fts)
+	vim.list.unique(all_fts)
 
 	local filtered_fts = {}
 	for _, ft in ipairs(all_fts) do

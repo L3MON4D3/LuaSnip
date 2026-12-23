@@ -1,5 +1,4 @@
 local source = require("luasnip.session.snippet_collection.source")
-local u_table = require("luasnip.util.table")
 local auto_creating_tables =
 	require("luasnip.util.auto_table").warn_depth_autotable
 local session = require("luasnip.session")
@@ -30,31 +29,6 @@ local by_prio = {
 	},
 }
 
--- this isn't in util/util.lua due to circular dependencies. Would be cleaner
--- to include it there, but it's alright to keep here for now.
---
--- this is linear, binary search would certainly be nicer, but for our
--- applications this should easily be enough.
-local function insert_sorted_unique(t, k)
-	local tbl_len = #t
-
-	local i = 1
-	-- k does not yet exist in table, find first i so t[i] > k.
-	for _ = 1, tbl_len do
-		if t[i] > k then
-			break
-		end
-		i = i + 1
-	end
-
-	-- shift all t[j] with j > i back by one.
-	for j = tbl_len, i, -1 do
-		t[j + 1] = t[j]
-	end
-
-	t[i] = k
-end
-
 local by_prio_snippets_mt = {
 	__index = function(s, k)
 		-- make new tables as they are indexed
@@ -62,7 +36,11 @@ local by_prio_snippets_mt = {
 	end,
 	__newindex = function(t, k, v)
 		-- update priority-order as well.
-		insert_sorted_unique(t.order, k)
+		table.insert(
+			t.order,
+			vim.list.bisect(t.order, k, { bound = "upper" }),
+			k
+		)
 		rawset(t, k, v)
 	end,
 }
@@ -328,7 +306,7 @@ local function get_all_snippet_fts()
 		ft_set[ft] = true
 	end
 
-	return u_table.set_to_list(ft_set)
+	return vim.tbl_keys(ft_set)
 end
 
 -- modules that want to call refresh_notify probably also want to notify others

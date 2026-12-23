@@ -37,7 +37,7 @@ local function read_json(fname)
 		return nil
 	end
 
-	local fname_extension = Path.extension(fname)
+	local fname_extension = vim.fs.ext(fname)
 	if json_decoders[fname_extension] == nil then
 		log.error(
 			"`%s` was expected to have file-extension either `json`, `jsonc` or `code-snippets`, but doesn't.",

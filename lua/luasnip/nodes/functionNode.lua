@@ -53,7 +53,7 @@ function FunctionNode:update()
 	local text =
 		util.to_string_table(self.fn(args, self.parent, unpack(self.user_args)))
 	if vim.bo.expandtab then
-		util.expand_tabs(text, util.tab_width(), #self.parent.indentstr)
+		util.expand_tabs(text, vim.fn.shiftwidth(), #self.parent.indentstr)
 	end
 
 	-- don't expand tabs in parent.indentstr, use it as-is.

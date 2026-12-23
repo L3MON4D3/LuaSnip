@@ -1,6 +1,5 @@
 local loader_util = require("luasnip.loaders.util")
 local util = require("luasnip.util.util")
-local tbl_util = require("luasnip.util.table")
 local Path = require("luasnip.util.path")
 local autotable = require("luasnip.util.auto_table").autotable
 local digraph = require("luasnip.util.directed_graph")
@@ -317,7 +316,7 @@ function Collection:load_file(path, ft, skip_load_mode)
 	local snippets = data.snippets
 	local autosnippets = data.autosnippets
 	-- data.misc is user-input, clean it here.
-	local extended_fts = util.deduplicate(data.misc)
+	local extended_fts = vim.list.unique(data.misc)
 
 	-- ignored if it already exists.
 	self.ft_extensions:set_vertex(ft)
@@ -386,7 +385,7 @@ function Collection:do_lazy_load(lazy_ft)
 end
 -- will only do something, if the file at `path` is actually in the collection.
 function Collection:reload(path)
-	local loaded_fts = tbl_util.set_to_list(self.loaded_path_fts[path])
+	local loaded_fts = vim.tbl_keys(self.loaded_path_fts[path])
 	for _, loaded_ft in ipairs(loaded_fts) do
 		-- will override previously-loaded snippets from this path.
 		self:load_file(path, loaded_ft, "ForceLoad")

@@ -1084,7 +1084,7 @@ describe("loaders:", function()
 			assert.eq(
 				4,
 				exec_lua(
-					[[return #require("luasnip.util.table").set_to_list(require("luasnip.loaders.data").snipmate_ft_paths["A"]) ]]
+					[[return #vim.tbl_keys(require("luasnip.loaders.data").snipmate_ft_paths["A"]) ]]
 				)
 			)
 		end

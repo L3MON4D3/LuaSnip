@@ -1,6 +1,5 @@
 local util = require("luasnip.util.util")
 local str_util = require("luasnip.util.str")
-local tbl_util = require("luasnip.util.table")
 local ext_util = require("luasnip.util.ext_opts")
 local types = require("luasnip.util.types")
 local key_indexer = require("luasnip.nodes.key_indexer")
@@ -831,7 +830,7 @@ local function collect_dependents(node, which, static)
 		})
 	end
 
-	return tbl_util.set_to_list(dependents_set)
+	return vim.tbl_keys(dependents_set)
 end
 
 local function str_args(args)

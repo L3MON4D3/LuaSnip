@@ -452,7 +452,7 @@ local function ISN(pos, nodes, indent_text, opts)
 				indentstring = indentstring
 					.. util.expand_tabs(
 						{ str },
-						util.tab_width(),
+						vim.fn.shiftwidth(),
 						#indentstring + #parent_indent
 					)[1]
 					.. parent_indent
@@ -729,7 +729,7 @@ function Snippet:trigger_expand(current_node, pos_id, env, indent_nodes)
 		local indentstring = util.line_chars_before(pos):match("^%s*")
 		-- expand tabs before indenting to keep indentstring unmodified
 		if vim.bo.expandtab then
-			self:expand_tabs(util.tab_width(), #indentstring)
+			self:expand_tabs(vim.fn.shiftwidth(), #indentstring)
 		end
 		self:indent(indentstring)
 	end

@@ -27,38 +27,16 @@ end)
 describe("luasnip.util.Path.parent", function()
 	local function assert_parents(separator, examples)
 		for _, example in ipairs(examples) do
-			if example.expect then
-				it(example.path, function()
-					assert.eq(
-						example.expect,
-						exec_lua(
-							"__LUASNIP_TEST_SEP_OVERRIDE = [["
-								.. separator
-								.. "]] "
-								.. 'return require("luasnip.util.path").parent([['
-								.. separator
-								.. "]])([["
-								.. example.path
-								.. "]])"
-						)
+			it(example.path, function()
+				assert.eq(
+					example.expect or vim.NIL,
+					exec_lua(
+						'return require("luasnip.util.path").parent(...)',
+						example.path,
+						separator
 					)
-				end)
-			else
-				it(example.path .. " to be nil", function()
-					assert.is_true(
-						exec_lua(
-							"__LUASNIP_TEST_SEP_OVERRIDE = [["
-								.. separator
-								.. "]] "
-								.. 'return require("luasnip.util.path").parent([['
-								.. separator
-								.. "]])([["
-								.. example.path
-								.. "]]) == nil"
-						)
-					)
-				end)
-			end
+				)
+			end)
 		end
 	end
 

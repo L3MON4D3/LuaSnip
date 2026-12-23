@@ -1,7 +1,7 @@
 local function fts_from_ts_lang(lang)
 	local fts = vim.treesitter.language.get_filetypes(lang)
 	-- Keep lang as part of the result, for backward compatibility.
-	-- If lang is already part of fts, one entry will be removed by deduplicate
+	-- If lang is already part of fts, one entry will be removed as duplicate
 	-- in get_snippet_filetypes().
 	table.insert(fts, lang)
 	return fts

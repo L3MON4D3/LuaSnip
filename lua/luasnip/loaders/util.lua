@@ -1,21 +1,9 @@
 local Path = require("luasnip.util.path")
 local util = require("luasnip.util.util")
+local tbl = require("luasnip.util.table")
 local session = require("luasnip.session")
 local snippet_collection = require("luasnip.session.snippet_collection")
 local log = require("luasnip.util.log").new("loaders")
-
-local function filetypelist_to_set(list)
-	vim.validate("list", list, { "table" }, true)
-
-	if not list then
-		return list
-	end
-	local out = {}
-	for _, ft in ipairs(list) do
-		out[ft] = true
-	end
-	return out
-end
 
 local function split_lines(filestring)
 	local newline_code
@@ -47,25 +35,22 @@ local function resolve_root_paths(paths, rtp_dirname)
 
 	paths = vim.tbl_map(Path.expand, paths)
 	paths = vim.tbl_filter(non_nil, paths)
-	paths = util.deduplicate(paths)
-
-	return paths
+	return vim.list.unique(paths)
 end
 
 local function resolve_lazy_root_paths(paths)
 	paths = vim.tbl_map(Path.expand_maybe_nonexisting, paths)
 	paths = vim.tbl_filter(non_nil, paths)
-	paths = util.deduplicate(paths)
-
-	return paths
+	return vim.list.unique(paths)
 end
 
 local function ft_filter(include, exclude)
-	exclude = filetypelist_to_set(exclude)
-	include = filetypelist_to_set(include)
+	exclude = tbl.list_to_set(exclude)
+	-- nil: include everything.
+	include = include and tbl.list_to_set(include)
 
 	return function(lang)
-		if exclude and exclude[lang] then
+		if exclude[lang] then
 			return false
 		end
 		if include == nil or include[lang] then
@@ -107,7 +92,7 @@ local function get_load_fts(bufnr)
 	-- also add "all", loaded by all buffers.
 	table.insert(fts, "all")
 
-	return util.deduplicate(util.redirect_filetypes(fts))
+	return vim.list.unique(util.redirect_filetypes(fts))
 end
 
 local function add_file_snippets(ft, filename, snippets, autosnippets, add_opts)

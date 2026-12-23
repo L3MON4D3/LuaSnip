@@ -1,6 +1,5 @@
 local util = require("luasnip.util.util")
 local select_util = require("luasnip.util.select")
-local time_util = require("luasnip.util.time")
 local lazy_vars = {}
 
 -- Variables defined in https://code.visualstudio.com/docs/editor/userdefinedsnippets#_variables
@@ -105,9 +104,8 @@ function lazy_vars.CURRENT_SECONDS_UNIX()
 end
 
 function lazy_vars.CURRENT_TIMEZONE_OFFSET()
-	return time_util
-		.get_timezone_offset(os.time())
-		:gsub("([+-])(%d%d)(%d%d)$", "%1%2:%3")
+	-- insert colon into eg. +0100.
+	return (os.date("%z"):gsub("(%d%d)$", ":%1"))
 end
 
 -- For inserting random values

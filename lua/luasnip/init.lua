@@ -1138,7 +1138,7 @@ end
 ---@param extend_fts string[]
 function API.filetype_extend(ft, extend_fts)
 	vim.list_extend(session.ft_redirect[ft], extend_fts)
-	session.ft_redirect[ft] = util.deduplicate(session.ft_redirect[ft])
+	vim.list.unique(session.ft_redirect[ft])
 end
 
 ---
@@ -1149,7 +1149,7 @@ end
 ---@param ft string
 ---@param extend_fts string[]
 function API.filetype_set(ft, extend_fts)
-	session.ft_redirect[ft] = util.deduplicate(extend_fts)
+	session.ft_redirect[ft] = vim.list.unique(vim.list_extend({}, extend_fts))
 end
 
 --- Clear all loaded snippets. Also sends the `User LuasnipCleanup`

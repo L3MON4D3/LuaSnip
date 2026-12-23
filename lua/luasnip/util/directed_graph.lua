@@ -1,4 +1,3 @@
-local tbl_util = require("luasnip.util.table")
 local autotable = require("luasnip.util.auto_table").autotable
 
 local DirectedGraph = {}
@@ -172,7 +171,7 @@ function DirectedGraph:connected_component(vert, edge_direction)
 		next_vert, _ = next(to_visit, nil)
 	end
 
-	return tbl_util.set_to_list(visited)
+	return vim.tbl_keys(visited)
 end
 
 -- Very useful to have a graph where vertices are associated with some label.

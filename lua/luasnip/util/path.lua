@@ -2,17 +2,9 @@ local Path = {}
 
 local uv = vim.uv
 
-local sep = (function()
-	if jit then
-		local os = jit.os:lower()
-		if vim.tbl_contains({ "linux", "osx", "bsd" }, os) then
-			return "/"
-		else
-			return "\\"
-		end
-	end
-	return package.config:sub(1, 1)
-end)()
+-- vim.fs always returns paths with "/", while uv.fs_realpath returns native ones
+-- on windows. Since these are compared, consistently use the native separator.
+local sep = package.config:sub(1, 1)
 
 function Path.join(...)
 	return table.concat({ ... }, sep)
@@ -71,19 +63,12 @@ function Path.normalize_nonexisting(filepath, cwd)
 	return (normalized:gsub("/", sep))
 end
 
-function Path.expand_nonexisting(filepath, cwd)
-	return Path.normalize_nonexisting(Path.expand_keep_symlink(filepath), cwd)
-end
-
 -- do our best at expanding a path that may or may not exist (ie. check if it
 -- exists, if so do regular expand, and guess expanded path otherwise)
 -- Not the clearest name :/
 function Path.expand_maybe_nonexisting(filepath, cwd)
-	local real_expanded = Path.expand(filepath)
-	if not real_expanded then
-		real_expanded = Path.expand_nonexisting(filepath, cwd)
-	end
-	return real_expanded
+	return Path.expand(filepath)
+		or Path.normalize_nonexisting(Path.expand_keep_symlink(filepath), cwd)
 end
 
 ---Return files and directories in path as a list
@@ -91,42 +76,20 @@ end
 ---@return string[] files, string[] directories
 function Path.scandir(root)
 	local files, dirs = {}, {}
-	local fs = uv.fs_scandir(root)
-	if fs then
-		local name, type = "", ""
-		while name do
-			name, type = uv.fs_scandir_next(fs)
-			local path = Path.join(root, name)
-			-- On networked filesystems, it can happen that we get
-			-- a name, but no type. In this case, we must query the
-			-- type manually via fs_stat(). See issue:
-			-- https://github.com/luvit/luv/issues/660
-			if name and not type then
-				local stat = uv.fs_stat(path)
-				type = stat and stat.type
-			end
-			if type == "file" then
-				table.insert(files, path)
-			elseif type == "directory" then
-				table.insert(dirs, path)
-			elseif type == "link" then
-				local followed_path = uv.fs_realpath(path)
-				if followed_path then
-					local stat = uv.fs_stat(followed_path)
-					if stat.type == "file" then
-						table.insert(files, path)
-					elseif stat.type == "directory" then
-						table.insert(dirs, path)
-					end
-				end
-			end
+	for name, type in vim.fs.dir(root, { plain = true }) do
+		local path = Path.join(root, name)
+		if type == "link" then
+			local stat = uv.fs_stat(path)
+			-- nil for broken links.
+			type = stat and stat.type
+		end
+		if type == "file" then
+			table.insert(files, path)
+		elseif type == "directory" then
+			table.insert(dirs, path)
 		end
 	end
 	return files, dirs
-end
-
-function Path.extension(fname)
-	return fname:match("%.([^%.]+)$")
 end
 
 function Path.components(path)
@@ -145,13 +108,6 @@ end
 ---    Path.parent([[C:\]])
 ---    Path.parent([[C:\project_root\]])
 ---
----    -- WARN: although it's unlikely that we will reach the driver's root
----    -- level, Path.parent("C:\file.txt") returns "C:", and please be
----    -- cautious when passing the parent path to some vim functions because
----    -- some vim functions on Windows treat "C:" as a file instead:
----    --   vim.fn.fnamemodify("C:", ":p") -- returns $CWD .. sep .. "C:"
----    -- To get the desired result, use vim.fn.fnamemodify("C:" .. sep, ":p")
----
 ---  On platforms that use "/" forward slash as path separator, e.g., linux:
 ---    Path.parent("/project_root/file.txt") returns "/project_root"
 ---    Path.parent("/file.txt") returns ""
@@ -162,43 +118,18 @@ end
 ---
 ---    -- backslash in a valid filename character in linux:
 ---    Path.parent([[/project_root/\valid\file\name.txt]]) returns "/project_root"
-Path.parent = (function()
-	---@alias PathSeparator "/" | "\\"
-	---@param os_sep PathSeparator
-	---@return fun(string): string | nil
-	local function generate_parent(os_sep)
-		if os_sep == "/" then
-			---@param path string
-			---@return string | nil
-			return function(path)
-				local last_component = path:match("[/]+[^/]+$")
-				if not last_component then
-					return nil
-				end
-
-				return path:sub(1, #path - #last_component)
-			end
-		else
-			---@param path string
-			---@return string | nil
-			return function(path)
-				local last_component = path:match("[/\\]+[^/\\]+$")
-				if not last_component then
-					return nil
-				end
-
-				return path:sub(1, #path - #last_component)
-			end
-		end
-	end
-
-	-- for test only
-	if __LUASNIP_TEST_SEP_OVERRIDE then
-		return generate_parent
+---
+---Unlike vim.fs.dirname, this does not change path-separators.
+---@param path string
+---@param os_sep string? defaults to the separator of this platform.
+---@return string?
+function Path.parent(path, os_sep)
+	if (os_sep or sep) == "/" then
+		return path:match("^(.-)/+[^/]+$")
 	else
-		return generate_parent(sep)
+		return path:match("^(.-)[/\\]+[^/\\]+$")
 	end
-end)()
+end
 
 -- returns nil if the file does not exist!
 Path.normalize = uv.fs_realpath
