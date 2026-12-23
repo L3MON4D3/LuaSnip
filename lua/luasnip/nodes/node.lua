@@ -136,6 +136,15 @@ function Node:neighbour(dir)
 	end
 end
 
+-- the node a jump in direction `dir` reaches first inside of this node.
+function Node:inner_neighbour(dir)
+	if dir == 1 then
+		return self.inner_first
+	else
+		return self.inner_last
+	end
+end
+
 function Node:jump_from(dir, no_move, dry_run)
 	self:input_leave(no_move, dry_run)
 	local neighbour = self:neighbour(dir)
@@ -482,9 +491,9 @@ local function focus_node(self, lrgrav, rrgrav)
 	-- the tree-representation of the snippet.
 	-- This is dubbed "direction" because it is the direction we will search in
 	-- to find nodes on one endpoint of self.
-	for _, direction in ipairs({ -1, 1 }) do
+	for _, side in ipairs({ { -1, lrgrav }, { 1, rrgrav } }) do
+		local direction, direction_rgrav = unpack(side)
 		local self_direction_endpoint = self.mark:get_endpoint(direction)
-		local direction_rgrav = util.ternary(direction == -1, lrgrav, rrgrav)
 		local effective_direction_rgrav = direction_rgrav
 
 		-- adjust left rgrav of all nodes on path upwards to root/snippet:
@@ -590,19 +599,16 @@ function Node:extmarks_valid()
 end
 
 function Node:linkable()
-	-- linkable if insert or exitNode.
-	return vim.tbl_contains({ types.insertNode, types.exitNode }, self.type)
+	return self.type == types.insertNode or self.type == types.exitNode
 end
 function Node:interactive()
 	-- interactive if immediately inside choiceNode.
-	return vim.tbl_contains({ types.insertNode, types.exitNode }, self.type)
-		or self.choice ~= nil
+	return self:linkable() or self.choice ~= nil
 end
 function Node:leaf()
-	return vim.tbl_contains(
-		{ types.textNode, types.functionNode, types.insertNode, types.exitNode },
-		self.type
-	)
+	return self:linkable()
+		or self.type == types.textNode
+		or self.type == types.functionNode
 end
 
 -- self has to be visible/in the buffer.

@@ -25,7 +25,6 @@ local loader_util = require("luasnip.loaders.util")
 local collection_loader = require("luasnip.loaders.collection_loader")
 local log = require("luasnip.util.log").new("lua-loader")
 local session = require("luasnip.session")
-local util = require("luasnip.util.util")
 local table_of_tables = require("luasnip.util.table").table_of_tables
 local tree_watcher = require("luasnip.loaders.fs_watchers").tree
 local path_watcher = require("luasnip.loaders.fs_watchers").path
@@ -142,11 +141,9 @@ local function _luasnip_load_file(file)
 	-- Since this function has to reach the snippet-constructor, and fenvs
 	-- aren't inherited by called functions, we have to set it in the global
 	-- environment.
-	_G.__luasnip_get_loaded_file_frame_debuginfo = util.ternary(
-		session.config.loaders_store_source,
-		get_loaded_file_debuginfo,
-		nil
-	)
+	_G.__luasnip_get_loaded_file_frame_debuginfo = session.config.loaders_store_source
+			and get_loaded_file_debuginfo
+		or nil
 	local run_ok, file_snippets_or_err, file_autosnippets = pcall(func)
 	-- immediately nil it.
 	_G.__luasnip_get_loaded_file_frame_debuginfo = nil

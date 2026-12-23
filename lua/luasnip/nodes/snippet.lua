@@ -13,32 +13,19 @@ local extend_decorator = require("luasnip.util.extend_decorator")
 local source = require("luasnip.session.snippet_collection.source")
 local trig_engines = require("luasnip.nodes.util.trig_engines")
 
-local true_func = function()
-	return true
-end
-
 local generate_resolve_expand_params_func = function(condition, user_resolve)
 	return function(self, line_to_cursor, match, captures)
-		if condition then
-			if not condition(line_to_cursor, match, captures) then
-				return nil
-			end
+		if condition and not condition(line_to_cursor, match, captures) then
+			return nil
 		end
 
-		local default_expand_params = {
-			trigger = match,
-			captures = captures,
-		}
-
-		if user_resolve then
-			local res = user_resolve(self, line_to_cursor, match, captures)
-			if res == nil then
-				return nil
-			end
-			return vim.tbl_extend("force", default_expand_params, res)
-		else
-			return default_expand_params
+		local expand_params = { trigger = match, captures = captures }
+		if not user_resolve then
+			return expand_params
 		end
+
+		local res = user_resolve(self, line_to_cursor, match, captures)
+		return res and vim.tbl_extend("force", expand_params, res)
 	end
 end
 
@@ -115,22 +102,18 @@ function Snippet:init_nodes()
 end
 
 local function wrap_nodes_in_snippetNode(nodes)
-	if getmetatable(nodes) then
-		-- is a node, not a table.
-		if nodes.type ~= types.snippetNode then
-			-- is not a snippetNode.
-
-			-- pos might have been nil, just set it correctly here.
-			nodes.pos = 1
-			return SN(nil, { nodes })
-		else
-			-- is a snippetNode, wrapping it twice is unnecessary.
-			return nodes
-		end
-	else
-		-- is a table of nodes.
+	if not getmetatable(nodes) then
+		-- is a table of nodes, not a node.
 		return SN(nil, nodes)
 	end
+	if nodes.type == types.snippetNode then
+		-- wrapping it twice is unnecessary.
+		return nodes
+	end
+
+	-- pos might have been nil, just set it correctly here.
+	nodes.pos = 1
+	return SN(nil, { nodes })
 end
 
 local function init_snippetNode_opts(opts)
@@ -139,11 +122,7 @@ local function init_snippetNode_opts(opts)
 	in_node.child_ext_opts =
 		ext_util.child_complete(vim.deepcopy(opts.child_ext_opts or {}))
 
-	if opts.merge_child_ext_opts == nil then
-		in_node.merge_child_ext_opts = true
-	else
-		in_node.merge_child_ext_opts = opts.merge_child_ext_opts
-	end
+	in_node.merge_child_ext_opts = vim.nonnil(opts.merge_child_ext_opts, true)
 
 	in_node.callbacks = opts.callbacks or {}
 	-- return empty table for non-specified callbacks.
@@ -213,30 +192,17 @@ local function init_snippet_context(context, opts)
 		effective_context.docstring = util.to_line_table(context.docstring)
 	end
 
-	-- can't use `cond and ... or ...` since we have truthy values.
-	effective_context.wordTrig =
-		util.ternary(context.wordTrig ~= nil, context.wordTrig, true)
-	effective_context.hidden =
-		util.ternary(context.hidden ~= nil, context.hidden, false)
-
-	effective_context.regTrig =
-		util.ternary(context.regTrig ~= nil, context.regTrig, false)
+	effective_context.wordTrig = vim.nonnil(context.wordTrig, true)
+	effective_context.hidden = vim.nonnil(context.hidden, false)
+	effective_context.regTrig = vim.nonnil(context.regTrig, false)
 
 	effective_context.docTrig = context.docTrig
-	local engine
-	if type(context.trigEngine) == "function" then
-		-- if trigEngine is function, just use that.
-		engine = context.trigEngine
-	else
-		-- otherwise, it is nil or string, if it is string, that is the name,
-		-- otherwise use "pattern" if regTrig is set, and finally fall back to
-		-- "plain" if it is not.
-		local engine_name = util.ternary(
-			context.trigEngine ~= nil,
-			context.trigEngine,
-			effective_context.regTrig and "pattern" or "plain"
-		)
-		engine = trig_engines[engine_name]
+	-- use "pattern" if only regTrig is set, and finally fall back to "plain".
+	local engine = context.trigEngine
+		or (effective_context.regTrig and "pattern" or "plain")
+	if type(engine) ~= "function" then
+		-- is the name of an engine.
+		engine = trig_engines[engine]
 	end
 	-- make sure to pass through nil-trigEngineOpts, they will be recognized and
 	-- we will get a default-version of that function instead of generating a
@@ -250,7 +216,7 @@ local function init_snippet_context(context, opts)
 	)
 	effective_context.show_condition = context.show_condition
 		or opts.show_condition
-		or true_func
+		or util.yes
 
 	-- init invalidated here.
 	-- This is because invalidated is a key that can be populated without any
@@ -420,7 +386,9 @@ local function ISN(pos, nodes, indent_text, opts)
 		local indentstring = ""
 		if vim.bo.expandtab then
 			-- preserve content of $PARENT_INDENT, but expand tabs before/after it
-			for str in vim.gsplit(indent_text, "$PARENT_INDENT", true) do
+			for str in
+				vim.gsplit(indent_text, "$PARENT_INDENT", { plain = true })
+			do
 				-- append expanded text and parent_indent, we'll remove the superfluous one after the loop.
 				indentstring = indentstring
 					.. util.expand_tabs(
@@ -480,33 +448,24 @@ function Snippet:remove_from_jumplist()
 	local sibling_list = self.parent_node ~= nil
 			and self.parent_node.parent.snippet.child_snippets
 		or session.snippet_roots[vim.api.nvim_get_current_buf()]
-	local self_indx
 	for i, snip in ipairs(sibling_list) do
 		if snip == self then
-			self_indx = i
+			table.remove(sibling_list, i)
+			break
 		end
 	end
-	table.remove(sibling_list, self_indx)
 
 	-- previous snippet jumps to this one => redirect to jump to next one.
 	if pre then
 		if pre.inner_first == self then
-			if pre == nxt then
-				pre.inner_first = nil
-			else
-				pre.inner_first = nxt
-			end
+			pre.inner_first = pre ~= nxt and nxt or nil
 		elseif pre.next == self then
 			pre.next = nxt
 		end
 	end
 	if nxt then
 		if nxt.inner_last == self.next then
-			if pre == nxt then
-				nxt.inner_last = nil
-			else
-				nxt.inner_last = pre
-			end
+			nxt.inner_last = pre ~= nxt and pre or nil
 		-- careful here!! nxt.prev is its start_node, nxt.prev.prev is this
 		-- snippet.
 		elseif nxt.prev.prev == self.next then
@@ -552,7 +511,7 @@ function Snippet:insert_into_jumplist(
 	local link_children = session.config.link_children
 
 	if parent_node then
-		if node_util.linkable_node(parent_node) then
+		if parent_node:linkable() then
 			-- snippetNode (which has to be empty to be viable here) and
 			-- insertNode can both deal with inserting a snippet inside them
 			-- (ie. hooking it up st. it can be visited after jumping back to
@@ -642,7 +601,7 @@ function Snippet:trigger_expand(current_node, pos_id, env, indent_nodes)
 
 	if current_node then
 		if parent_node then
-			if node_util.linkable_node(parent_node) then
+			if parent_node:linkable() then
 				node_util.refocus(current_node, parent_node)
 				parent_node:input_enter_children()
 			else
@@ -707,28 +666,14 @@ function Snippet:trigger_expand(current_node, pos_id, env, indent_nodes)
 		self:indent(indentstring)
 	end
 
-	-- (possibly) keep user-set opts.
-	if self.merge_child_ext_opts then
-		self.effective_child_ext_opts = ext_util.child_extend(
-			vim.deepcopy(self.child_ext_opts),
-			session.config.ext_opts
-		)
-	else
-		self.effective_child_ext_opts = vim.deepcopy(self.child_ext_opts)
-	end
-
-	local parent_ext_base_prio
-	-- if inside another snippet, increase priority accordingly.
-	-- parent_node is only set if this snippet is expanded inside another one.
-	if parent_node then
-		parent_ext_base_prio = parent_node.parent.ext_opts.base_prio
-	else
-		parent_ext_base_prio = session.config.ext_base_prio
-	end
+	self:resolve_child_ext_opts(session.config.ext_opts)
 
 	-- own highlight comes from self.child_ext_opts.snippet.
 	self:resolve_node_ext_opts(
-		parent_ext_base_prio,
+		-- if inside another snippet, increase priority accordingly.
+		-- parent_node is only set if this snippet is expanded inside another one.
+		parent_node and parent_node.parent.ext_opts.base_prio
+			or session.config.ext_base_prio,
 		self.effective_child_ext_opts[self.type]
 	)
 
@@ -807,15 +752,7 @@ function Snippet:matches(line_to_cursor, opts)
 	-- if wordTrig is set, the char before the trigger can't be \w or the
 	-- word has to start at the beginning of the line.
 	if
-		self.wordTrig
-		and not (
-			from == 1
-			or string.match(
-					string.sub(line_to_cursor, from - 1, from - 1),
-					"[%w_]"
-				)
-				== nil
-		)
+		self.wordTrig and line_to_cursor:sub(from - 1, from - 1):find("[%w_]")
 	then
 		return nil
 	end
@@ -848,15 +785,8 @@ end
 -- the env may be passed in opts via opts.env, if none is passed a new one is
 -- generated.
 function Snippet:fake_expand(opts)
-	if not opts then
-		opts = {}
-	end
 	-- set eg. env.TM_SELECTED_TEXT to $TM_SELECTED_TEXT
-	if opts.env then
-		self.env = opts.env
-	else
-		self.env = Environ.fake()
-	end
+	self.env = opts and opts.env or Environ.fake()
 
 	self.captures = {}
 	setmetatable(self.captures, {
@@ -873,7 +803,6 @@ function Snippet:fake_expand(opts)
 	else
 		self.trigger = "$TRIGGER"
 	end
-	self.ext_opts = vim.deepcopy(session.config.ext_opts)
 
 	self:indent("")
 
@@ -891,6 +820,18 @@ function Snippet:fake_expand(opts)
 
 	-- no need for update_dependents_static, update_static alone will cause updates for all child-nodes.
 	self:update_static()
+end
+
+-- concatenate the text (string[]) returned by `method` for all child-nodes.
+local function children_text(self, method)
+	local text = { "" }
+	for _, node in ipairs(self.nodes) do
+		local node_text = node[method](node)
+		-- append first line to last line of text so far.
+		text[#text] = text[#text] .. node_text[1]
+		vim.list_extend(text, node_text, 2)
+	end
+	return text
 end
 
 -- to work correctly, this may require that the snippets' env,indent,captures? are
@@ -912,19 +853,10 @@ function Snippet:get_static_text()
 	if not self.static_visible then
 		return nil
 	end
-	local text = { "" }
-	for _, node in ipairs(self.nodes) do
-		local node_text = node:get_static_text()
-		-- append first line to last line of text so far.
-		text[#text] = text[#text] .. node_text[1]
-		for i = 2, #node_text do
-			text[#text + 1] = node_text[i]
-		end
-	end
 	-- cache computed text, may be called multiple times for
 	-- function/dynamicNodes.
-	self.static_text = text
-	return text
+	self.static_text = children_text(self, "get_static_text")
+	return self.static_text
 end
 
 function Snippet:get_docstring()
@@ -940,15 +872,7 @@ function Snippet:get_docstring()
 		self.docstring = docstring
 		return docstring
 	end
-	local docstring = { "" }
-	for _, node in ipairs(self.nodes) do
-		local node_text = node:get_docstring()
-		-- append first line to last line of text so far.
-		docstring[#docstring] = docstring[#docstring] .. node_text[1]
-		for i = 2, #node_text do
-			docstring[#docstring + 1] = node_text[i]
-		end
-	end
+	local docstring = children_text(self, "get_docstring")
 	-- cache computed text, may be called multiple times for
 	-- function/dynamicNodes.
 	-- if not outer snippet, wrap it in ${}.
@@ -1080,11 +1004,7 @@ function Snippet:jump_into(dir, no_move, dry_run)
 	else
 		self:input_enter(no_move, dry_run)
 
-		if dir == 1 then
-			return self.inner_first:jump_into(dir, no_move, dry_run)
-		else
-			return self.inner_last:jump_into(dir, no_move, dry_run)
-		end
+		return self:inner_neighbour(dir):jump_into(dir, no_move, dry_run)
 	end
 end
 
@@ -1112,28 +1032,20 @@ end
 function Snippet:event(event, event_args)
 	-- there are 3 sources of a callback, for a snippetNode:
 	-- self.callbacks[-1], self.node_callbacks, and parent.callbacks[self.pos].
-	local m1_cb, cb, parent_cb
 	-- since we handle pre-expand callbacks here, we need to handle the
 	-- event_res, which may be returned by more than one callback.
 	-- In order to keep it simple, we just return any non-nil result.
-	local m1_cb_res, cb_res, parent_cb_res
+	local m1_cb = self.callbacks[-1][event]
+	local m1_cb_res = m1_cb and m1_cb(self, event_args)
 
-	m1_cb = self.callbacks[-1][event]
-	if m1_cb then
-		m1_cb_res = m1_cb(self, event_args)
-	end
+	local cb = self.node_callbacks[event]
+	local cb_res = cb and cb(self, event_args)
 
-	cb = self.node_callbacks[event]
-	if cb then
-		cb_res = cb(self, event_args)
-	end
-
+	local parent_cb_res
 	if self.type == types.snippetNode and self.pos then
 		-- if snippetNode, also do callback for position in parent.
-		parent_cb = self.parent.callbacks[self.pos][event]
-		if parent_cb then
-			parent_cb_res = parent_cb(self)
-		end
+		local parent_cb = self.parent.callbacks[self.pos][event]
+		parent_cb_res = parent_cb and parent_cb(self)
 	end
 
 	session.event_node = self
@@ -1192,26 +1104,23 @@ function Snippet:static_init()
 	end
 end
 
--- called only for snippetNodes!
-function Snippet:resolve_child_ext_opts()
+-- parent_ext_opts: the opts of the parent (or the global ones), which are
+-- (possibly) extended with the ones set for this snippet.
+function Snippet:resolve_child_ext_opts(parent_ext_opts)
 	if self.merge_child_ext_opts then
 		self.effective_child_ext_opts = ext_util.child_extend(
 			vim.deepcopy(self.child_ext_opts),
-			self.parent.effective_child_ext_opts
+			parent_ext_opts
 		)
 	else
 		self.effective_child_ext_opts = vim.deepcopy(self.child_ext_opts)
 	end
 end
 
-local function no_match()
-	return nil
-end
-
 function Snippet:invalidate()
 	self.hidden = true
 	-- override matching-function.
-	self.matches = no_match
+	self.matches = util.nop
 	self.invalidated = true
 	snippet_collection.invalidated_count = snippet_collection.invalidated_count
 		+ 1
@@ -1248,16 +1157,9 @@ end
 function Snippet:subtree_set_pos_rgrav(pos, direction, rgrav)
 	self.mark:set_rgrav(-direction, rgrav)
 
-	local child_from_indx
-	if direction == 1 then
-		child_from_indx = 1
-	else
-		child_from_indx = #self.nodes
-	end
-
 	node_util.nodelist_adjust_rgravs(
 		self.nodes,
-		child_from_indx,
+		direction == 1 and 1 or #self.nodes,
 		pos,
 		direction,
 		rgrav,
@@ -1347,22 +1249,15 @@ function Snippet:node_at(pos, mode)
 		end
 	end)
 
-	-- instead of stupid nesting ifs, and because we can't use goto since
-	-- non-luajit-users should also be able to run luasnip :(((
-	return (function()
-		for _, node in ipairs(gravity_matches) do
+	for _, node_list in ipairs({ gravity_matches, matches }) do
+		for _, node in ipairs(node_list) do
 			if node[mode](node) then
 				return node
 			end
 		end
-		for _, node in ipairs(matches) do
-			if node[mode](node) then
-				return node
-			end
-		end
-		-- no interactive node found, fall back to any match.
-		return gravity_matches[1] or matches[1]
-	end)()
+	end
+	-- no interactive node found, fall back to any match.
+	return gravity_matches[1] or matches[1]
 end
 
 -- return the node the snippet jumps to, or nil if there isn't one.
@@ -1409,11 +1304,7 @@ function Snippet:extmarks_valid()
 		end
 		current_from = node_to
 	end
-	if util.pos_cmp(current_from, self_to) ~= 0 then
-		return false
-	end
-
-	return true
+	return util.pos_cmp(current_from, self_to) == 0
 end
 
 function Snippet:subtree_do(opts)

@@ -11,7 +11,7 @@ local function subsnip_init_children(parent, children)
 	for _, child in ipairs(children) do
 		if child.type == types.snippetNode then
 			child.snippet = parent.snippet
-			child:resolve_child_ext_opts()
+			child:resolve_child_ext_opts(parent.effective_child_ext_opts)
 		end
 		child:resolve_node_ext_opts()
 		child:subsnip_init()
@@ -133,19 +133,13 @@ end
 
 local function init_node_opts(opts)
 	local in_node = {}
-	if not opts then
-		opts = {}
-	end
+	opts = opts or {}
 
 	-- copy once here, the opts might be reused.
 	in_node.node_ext_opts =
 		ext_util.complete(vim.deepcopy(opts.node_ext_opts or {}))
 
-	if opts.merge_node_ext_opts == nil then
-		in_node.merge_node_ext_opts = true
-	else
-		in_node.merge_node_ext_opts = opts.merge_node_ext_opts
-	end
+	in_node.merge_node_ext_opts = vim.nonnil(opts.merge_node_ext_opts, true)
 
 	in_node.key = opts.key
 
@@ -169,11 +163,6 @@ local function wrap_context(context)
 	else
 		return context
 	end
-end
-
-local function linkable_node(node)
-	-- node.type has to be one of insertNode, exitNode.
-	return vim.tbl_contains({ types.insertNode, types.exitNode }, node.type)
 end
 
 -- functions for resolving conflicts, if `pos` is on the boundary of two nodes.
@@ -992,7 +981,6 @@ return {
 	select_node = select_node,
 	init_node_opts = init_node_opts,
 	snippet_extend_context = snippet_extend_context,
-	linkable_node = linkable_node,
 	binarysearch_pos = binarysearch_pos,
 	binarysearch_preference = binarysearch_preference,
 	refocus = refocus,

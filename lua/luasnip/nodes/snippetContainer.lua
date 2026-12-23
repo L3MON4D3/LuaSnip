@@ -83,7 +83,7 @@ function SnippetContainer:init_snip(snip)
 	snip.parent = self.parent
 	snip.snippet = self.parent.snippet
 
-	snip:resolve_child_ext_opts()
+	snip:resolve_child_ext_opts(self.parent.effective_child_ext_opts)
 	snip:resolve_node_ext_opts()
 	snip:subsnip_init()
 

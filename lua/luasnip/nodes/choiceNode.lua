@@ -75,12 +75,6 @@ end
 ---@param opts? LuaSnip.Opts.ChoiceNode Additional optional arguments.
 ---@return LuaSnip.ChoiceNode
 function ChoiceNode.C(pos, choices, opts)
-	opts = opts or {}
-	if opts.restore_cursor == nil then
-		-- disable by default, can affect performance.
-		opts.restore_cursor = false
-	end
-
 	-- allow passing table of nodes in choices, will be turned into a
 	-- snippetNode.
 	for indx, choice in ipairs(choices) do
@@ -96,8 +90,8 @@ function ChoiceNode.C(pos, choices, opts)
 		choices = choices,
 		type = types.choiceNode,
 		mark = nil,
-		-- default to true.
-		restore_cursor = opts.restore_cursor,
+		-- disabled by default, can affect performance.
+		restore_cursor = opts and opts.restore_cursor or false,
 	}, opts)
 	c:init_nodes()
 	return c

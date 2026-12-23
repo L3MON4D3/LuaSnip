@@ -1,5 +1,4 @@
 local Source = require("luasnip.session.snippet_collection.source")
-local util = require("luasnip.util.util")
 local session = require("luasnip.session")
 
 local M = {}
@@ -102,11 +101,8 @@ function M.jump_to_snippet(snip, opts)
 	end
 
 	local fcall_range
-	local ft = util.ternary(
-		vim.bo[0].filetype ~= "",
-		vim.bo[0].filetype,
-		vim.fs.ext(vim.api.nvim_buf_get_name(0))
-	)
+	local ft = vim.bo.filetype ~= "" and vim.bo.filetype
+		or vim.fs.ext(vim.api.nvim_buf_get_name(0))
 	if ft == "lua" then
 		if source.line then
 			-- in lua-file, can get region of definition via treesitter.

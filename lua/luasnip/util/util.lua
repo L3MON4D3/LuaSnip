@@ -235,14 +235,6 @@ end
 
 local function nop() end
 
-local function ternary(cond, if_val, else_val)
-	if cond == true then
-		return if_val
-	else
-		return else_val
-	end
-end
-
 -- just compare two integers.
 local function cmp(i1, i2)
 	-- lets hope this ends up as one cmp.
@@ -348,7 +340,6 @@ return {
 	yes = yes,
 	reverse_lookup = reverse_lookup,
 	nop = nop,
-	ternary = ternary,
 	pos_cmp = pos_cmp,
 	pos_add = pos_add,
 	pos_sub = pos_sub,
