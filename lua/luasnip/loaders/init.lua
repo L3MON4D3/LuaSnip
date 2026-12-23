@@ -20,14 +20,12 @@ local function default_format(path, _)
 		vim.pesc(vim.fn.stdpath("data") .. "/site/pack/packer/start"),
 		"$PLUGINS"
 	)
-	if vim.env.HOME then
-		path = path:gsub(vim.pesc(vim.env.HOME .. "/.config/nvim"), "$CONFIG")
-	end
+	path = path:gsub(vim.pesc(vim.fn.stdpath("config")), "$CONFIG")
 	return path
 end
 
 local function default_edit(file)
-	vim.cmd("edit " .. file)
+	vim.cmd.edit(vim.fn.fnameescape(file))
 end
 
 --- Quickly jump to snippet-file from any source for the active filetypes.
@@ -44,7 +42,7 @@ end
 ---
 --- - edit: fn(file:string): this function is called with the snippet-file as
 ---   the lone argument.
----   The default is a function which just calls `vim.cmd("edit " .. file)`.
+---   The default is a function which just edits the file in the current window.
 function M.edit_snippet_files(opts)
 	opts = opts or {}
 	local format = opts.format or default_format

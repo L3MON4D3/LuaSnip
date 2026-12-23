@@ -201,11 +201,11 @@ local function edit_snippet_files(ft_files)
 						prompt = "Multiple files for this filetype, choose one:",
 					}, function(multi_item)
 						if multi_item then
-							vim.cmd("edit " .. multi_item)
+							vim.cmd.edit(vim.fn.fnameescape(multi_item))
 						end
 					end)
 				else
-					vim.cmd("edit " .. ft_paths[1])
+					vim.cmd.edit(vim.fn.fnameescape(ft_paths[1]))
 				end
 			else
 				print("No file for this filetype.")

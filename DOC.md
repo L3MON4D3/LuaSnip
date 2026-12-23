@@ -3245,7 +3245,7 @@ and then (if there are multiple) the associated file to edit.
 	<!-- panvimdoc-ignore-end -->
 
 * `edit`: `fn(file:string)` This function is supposed to open the file for
-  editing. The default is a simple `vim.cmd("edit " .. file)` (replace the
+  editing. The default edits the file in the current window (replace the
   current buffer), but one could open the file in a split, a tab, or a floating
   window, for example.
 * `extend`: `fn(ft:string, ft_paths:string[]) -> (string,string)[]`  
