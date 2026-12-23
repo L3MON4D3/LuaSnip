@@ -305,15 +305,16 @@ function Collection:load_file(path, ft, skip_load_mode)
 	-- ignored if it already exists.
 	self.ft_extensions:set_vertex(ft)
 	-- make sure we don't retain any old dependencies.
-	self.ft_extensions:clear_edges(path)
+	-- The file may also be loaded for other filetypes, whose edges have to be
+	-- retained => label edges with path and ft.
+	local edge_label = path .. "\n" .. ft
+	self.ft_extensions:clear_edges(edge_label)
 
 	for _, extended_ft in pairs(extended_fts) do
 		-- ignored if it already exists.
 		self.ft_extensions:set_vertex(extended_ft)
 		-- snippets for extended_ft should also be loaded if ft is loaded
-		-- label edge with path, so all edges from this file can be updated on
-		-- reload.
-		self.ft_extensions:set_edge(extended_ft, ft, path)
+		self.ft_extensions:set_edge(extended_ft, ft, edge_label)
 	end
 
 	loader_util.add_file_snippets(

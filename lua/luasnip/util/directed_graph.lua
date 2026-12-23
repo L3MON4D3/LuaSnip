@@ -241,8 +241,10 @@ function LabeledDigraph:clear_edge(lv1, lv2, ledge)
 	end
 end
 function LabeledDigraph:clear_edges(label)
-	for lv1, lv2 in pairs(self.label_to_verts[label]) do
-		self:clear_edge(lv1, lv2, label)
+	for lv1, dest_verts in pairs(self.label_to_verts[label]) do
+		for lv2, _ in pairs(dest_verts) do
+			self:clear_edge(lv1, lv2, label)
+		end
 	end
 	-- set to nil, not {}, so autotable can work its magic.
 	self.label_to_verts[label] = nil
