@@ -11,10 +11,7 @@ describe("luasnip.extra.otf", function()
 			assert.eq(
 				output,
 				exec_lua(
-					[=[
-					local _, parts, _ = require("luasnip.extras.otf")._snippet_chunks(..., 1)
-                                        return parts
-                                        ]=],
+					'return require("luasnip.extras.otf")._snippet_chunks:match(...)',
 					input
 				)
 			)

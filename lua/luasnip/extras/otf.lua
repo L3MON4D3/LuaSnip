@@ -1,27 +1,21 @@
 local ls = require("luasnip")
 local cp = require("luasnip.util.functions").copy
-local p = require("luasnip.extras._parser_combinator")
 local dedent = require("luasnip.util.str").dedent
 local M = {}
 
 local T = { EOL = "EOL", TXT = "TXT", INP = "INP" }
 
-local chunk = p.any(
-	p.map(p.literal("$$"), function()
-		return { T.TXT, "$" }
-	end),
-	p.map(p.literal("\n"), function()
-		return { T.EOL }
-	end),
-	p.map(p.seq(p.literal("$"), p.pattern("%w*")), function(c)
-		return { T.INP, c[1] }
-	end),
-	p.map(p.pattern("[^\n$]*"), function(c)
-		return { T.TXT, c }
-	end)
-)
+local lpeg = vim.lpeg
+local C, Cc, Ct, P, R, S = lpeg.C, lpeg.Cc, lpeg.Ct, lpeg.P, lpeg.R, lpeg.S
 
-M._snippet_chunks = p.star(chunk)
+-- order is important: $$ is not an empty input followed by a `$`.
+local chunk = Ct(Cc(T.TXT) * P("$") * C("$"))
+	+ Ct(Cc(T.EOL) * P("\n"))
+	+ Ct(Cc(T.INP) * P("$") * C(R("az", "AZ", "09") ^ 0))
+	+ Ct(Cc(T.TXT) * C((1 - S("\n$")) ^ 1))
+
+-- matches the entire text, and returns a list of chunks {type, content}.
+M._snippet_chunks = Ct(chunk ^ 0)
 
 function M._txt_to_snip(txt)
 	local t = ls.t
@@ -35,7 +29,7 @@ function M._txt_to_snip(txt)
 		return s("", t({ "" }))
 	end
 
-	local _, chunks, _ = M._snippet_chunks(txt, 1)
+	local chunks = M._snippet_chunks:match(txt)
 
 	local current_text_arg = { "" }
 	local nodes = {}
