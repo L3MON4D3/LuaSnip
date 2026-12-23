@@ -534,7 +534,7 @@ local function _load(lazy, opts)
 		vim.inspect(o.lazy_paths)
 	)
 	-- two lazy manifests from each lazy directory.
-	if o.lazy_paths and #o.lazy_paths ~= 2 * #lazy_manifests then
+	if 2 * #o.lazy_paths ~= #lazy_manifests then
 		log.warn(
 			"Could not resolve all manifests for lazy_paths `%s`: only found `%s`",
 			vim.inspect(o.lazy_paths),

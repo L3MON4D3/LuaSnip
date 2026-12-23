@@ -207,14 +207,6 @@ function Collection.new(
 	local o = setmetatable({
 		root = root,
 		file_filter = function(path, ft)
-			if not path:sub(1, #root) == root then
-				log.warn(
-					"Tried to filter file `%s`, which is not inside the root `%s`.",
-					path,
-					root
-				)
-				return false
-			end
 			return lua_package_file_filter(path) and ft_filter(ft)
 		end,
 		add_opts = add_opts,

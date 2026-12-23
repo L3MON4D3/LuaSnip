@@ -168,14 +168,6 @@ function Collection.new(
 		--- @param path string
 		---@return LuaSnip.Loaders.Snipmate.FileCategory?
 		categorize_file = function(path)
-			if not path:sub(1, #root) == root then
-				log.warn(
-					"Tried to filter file `%s`, which is not inside the root `%s`.",
-					path,
-					root
-				)
-				return nil
-			end
 			if snipmate_package_file_filter(path) then
 				local path_ft = loader_util.collection_file_ft(root, path)
 				if ft_filter(path_ft) then
@@ -230,9 +222,9 @@ function Collection.new(
 			end
 		end,
 		change_file = function(path)
-			vim.schedule_wrap(function()
+			vim.schedule(function()
 				o:reload(path)
-			end)()
+			end)
 		end,
 	}, { lazy = lazy_watcher, fs_event_providers = fs_event_providers })
 
@@ -504,6 +496,7 @@ function M.clean()
 	for _, collection in ipairs(Data.snipmate_collections) do
 		collection:stop()
 	end
+	Data.snipmate_collections = {}
 	Data.snipmate_ft_paths = autotable(2)
 	-- don't reset cache, snippets are correctly updated on file-change anyway,
 	-- and there is no persistent data passed on.

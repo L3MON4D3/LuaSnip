@@ -137,6 +137,37 @@ describe("loaders:", function()
 		})
 	end)
 
+	it("cleanup also forgets lazy-loaded collections.", function()
+		ls_helpers.loaders["snipmate(lazy)"]("snippets")
+		ls_helpers.loaders["vscode(lazy)"]()
+		ls_helpers.loaders["lua(lazy)"]()
+		exec_lua("ls.cleanup()")
+		-- would load the snippets.
+		exec("set ft=lua")
+		exec('call wait(200, "0")')
+		assert.eq(0, exec_lua('return #ls.get_snippets("lua")'))
+	end)
+
+	it("Can cache data for files that are created later.", function()
+		assert.eq(
+			{ 1, 2, 2 },
+			exec_lua([[
+				local n_fetched = 0
+				local cache = require("luasnip.loaders.snippet_cache").new(function()
+					n_fetched = n_fetched + 1
+					return { snippets = {}, autosnippets = {}, misc = n_fetched }
+				end)
+				local file = vim.fn.tempname()
+
+				local before = cache:fetch(file).misc
+				vim.fn.writefile({}, file)
+				local created = cache:fetch(file).misc
+				local unchanged = cache:fetch(file).misc
+				return { before, created, unchanged }
+			]])
+		)
+	end)
+
 	it("Can lazy-load from multiple sources", function()
 		ls_helpers.loaders["snipmate(lazy)"]("snippets")
 		ls_helpers.loaders["vscode(lazy)"]()
