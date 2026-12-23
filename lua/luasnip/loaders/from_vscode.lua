@@ -3,7 +3,7 @@ local loader_util = require("luasnip.loaders.util")
 local collection_loader = require("luasnip.loaders.collection_loader")
 local Path = require("luasnip.util.path")
 local log = require("luasnip.util.log").new("vscode-loader")
-local autotable = require("luasnip.util.auto_table").autotable
+local table_of_tables = require("luasnip.util.table").table_of_tables
 local path_watcher = require("luasnip.loaders.fs_watchers").path
 local Data = require("luasnip.loaders.data")
 local session = require("luasnip.session")
@@ -194,7 +194,7 @@ local function get_snippet_files(manifest)
 
 	-- stores ft -> files -> true|nil, allow iterating files and their
 	-- filetypes while preventing duplicates.
-	local ft_file_set = autotable(2, { warn = false })
+	local ft_file_set = table_of_tables()
 
 	-- parent-directory of package.json(c), all files in the package.json(c)
 	-- are relative to it.
@@ -313,7 +313,7 @@ function Collection.new(
 	local o = setmetatable({
 		lazy = lazy,
 		-- store ft -> set of files that should be lazy-loaded.
-		lazy_files = autotable(2, { warn = false }),
+		lazy_files = table_of_tables(),
 		fs_event_providers = fs_event_providers,
 
 		-- store path-watchers (so we don't register more than one for one
@@ -555,7 +555,7 @@ function M.clean()
 	end
 	Data.vscode_standalone_watchers = {}
 
-	Data.vscode_ft_paths = autotable(2)
+	Data.vscode_ft_paths = table_of_tables()
 	-- don't reset cache, there's no reason to discard the already-loaded
 	-- snippets as long as they're unchanged.
 end

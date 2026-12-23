@@ -2,7 +2,7 @@ local loader_util = require("luasnip.loaders.util")
 local collection_loader = require("luasnip.loaders.collection_loader")
 local util = require("luasnip.util.util")
 local Path = require("luasnip.util.path")
-local autotable = require("luasnip.util.auto_table").autotable
+local table_of_tables = require("luasnip.util.table").table_of_tables
 local digraph = require("luasnip.util.directed_graph")
 local tree_watcher = require("luasnip.loaders.fs_watchers").tree
 local Data = require("luasnip.loaders.data")
@@ -184,9 +184,9 @@ function Collection.new(
 		add_opts = add_opts,
 		lazy = lazy,
 		-- store ft -> set of files that should be lazy-loaded.
-		lazy_files = autotable(2, { warn = false }),
+		lazy_files = table_of_tables(),
 		-- store for each path the set of filetypes it has been loaded with.
-		loaded_path_fts = autotable(2, { warn = false }),
+		loaded_path_fts = table_of_tables(),
 		-- model filetype-extensions (`extends <someft>` in `ft.snippets`).
 		-- Better than a flat table with t[ft] = {someft=true, somotherft=true}
 		-- since transitive dependencies are easier to understand/query.
@@ -199,7 +199,7 @@ function Collection.new(
 		-- store all files in the collection, by their filetype.
 		-- This information is necessary to handle `extends` even for files
 		-- that are not actually loaded (due to in/exclude).
-		collection_files_by_ft = autotable(2, { warn = false }),
+		collection_files_by_ft = table_of_tables(),
 		-- set if creation successful.
 		watcher = nil,
 	}, Collection_mt)
@@ -399,7 +399,7 @@ function M.clean()
 		collection:stop()
 	end
 	Data.snipmate_collections = {}
-	Data.snipmate_ft_paths = autotable(2)
+	Data.snipmate_ft_paths = table_of_tables()
 	-- don't reset cache, snippets are correctly updated on file-change anyway,
 	-- and there is no persistent data passed on.
 end

@@ -1,6 +1,5 @@
 local source = require("luasnip.session.snippet_collection.source")
-local auto_creating_tables =
-	require("luasnip.util.auto_table").warn_depth_autotable
+local table_of_tables = require("luasnip.util.table").table_of_tables
 local session = require("luasnip.session")
 
 -- store snippets by some key.
@@ -31,8 +30,9 @@ local by_prio = {
 
 local by_prio_snippets_mt = {
 	__index = function(s, k)
-		-- make new tables as they are indexed
-		return auto_creating_tables(s, k, 3)
+		-- make new tables (ft -> list of snippets) as they are indexed.
+		s[k] = table_of_tables()
+		return rawget(s, k)
 	end,
 	__newindex = function(t, k, v)
 		-- update priority-order as well.
@@ -44,15 +44,6 @@ local by_prio_snippets_mt = {
 		rawset(t, k, v)
 	end,
 }
--- metatable for the by_prio table used when by_prio.type[prio] is reset
--- create here so that it can be shared and only has to be created once
-local prio_mt2 = {
-	__index = function(s, k)
-		-- make new tables as they are indexed
-		return auto_creating_tables(s, k, 2)
-	end,
-}
-
 setmetatable(by_prio.snippets, by_prio_snippets_mt)
 setmetatable(by_prio.autosnippets, by_prio_snippets_mt)
 
@@ -71,17 +62,9 @@ local function prio_iter(type)
 end
 
 local by_ft = {
-	snippets = {},
-	autosnippets = {},
+	snippets = table_of_tables(),
+	autosnippets = table_of_tables(),
 }
-
-local by_ft_snippets_mt = {
-	__index = function(s, k)
-		return auto_creating_tables(s, k, 2)
-	end,
-}
-setmetatable(by_ft.snippets, by_ft_snippets_mt)
-setmetatable(by_ft.autosnippets, by_ft_snippets_mt)
 
 local by_id = setmetatable({}, {
 	-- make by_id-table weak (v).
@@ -111,19 +94,15 @@ function M.clear_snippets(ft)
 	else
 		-- remove all (auto)snippets for all priorities.
 		for _, prio in ipairs(by_prio.snippets.order) do
-			by_prio.snippets[prio] = {}
-			setmetatable(by_prio.snippets[prio], prio_mt2)
+			by_prio.snippets[prio] = table_of_tables()
 		end
 		for _, prio in ipairs(by_prio.autosnippets.order) do
-			by_prio.autosnippets[prio] = {}
-			setmetatable(by_prio.autosnippets[prio], prio_mt2)
+			by_prio.autosnippets[prio] = table_of_tables()
 		end
 
 		by_key = {}
-		by_ft.snippets = {}
-		setmetatable(by_ft.snippets, by_ft_snippets_mt)
-		by_ft.autosnippets = {}
-		setmetatable(by_ft.autosnippets, by_ft_snippets_mt)
+		by_ft.snippets = table_of_tables()
+		by_ft.autosnippets = table_of_tables()
 	end
 end
 
@@ -146,15 +125,12 @@ function M.match_snippet(line, fts, type)
 end
 
 local function without_invalidated(snippets_by_ft)
-	local new_snippets = {}
+	local new_snippets = table_of_tables()
 
 	for ft, ft_snippets in pairs(snippets_by_ft) do
-		new_snippets[ft] = {}
-		for _, snippet in ipairs(ft_snippets) do
-			if not snippet.invalidated then
-				table.insert(new_snippets[ft], snippet)
-			end
-		end
+		new_snippets[ft] = vim.tbl_filter(function(snippet)
+			return not snippet.invalidated
+		end, ft_snippets)
 	end
 
 	return new_snippets
@@ -172,14 +148,12 @@ function M.clean_invalidated(opts)
 		for key, prio_snippets in pairs(type_snippets) do
 			if key ~= "order" then
 				type_snippets[key] = without_invalidated(prio_snippets)
-				setmetatable(type_snippets[key], prio_mt2)
 			end
 		end
 	end
 
 	for type, type_snippets in pairs(by_ft) do
 		by_ft[type] = without_invalidated(type_snippets)
-		setmetatable(by_ft[type], by_ft_snippets_mt)
 	end
 
 	for key, key_snippets in pairs(by_key) do
@@ -267,29 +241,12 @@ function M.add_snippets(snippets, opts)
 	end
 end
 
--- specialized copy functions to not loose performance on ifs when copying
--- and to be able to specify when pairs or ipairs is used
-local function copy_by_ft_type_ft(tab)
-	local r = {}
-	for k, v in ipairs(tab) do
-		r[k] = v
-	end
-	return r
-end
-local function copy_by_ft_type(tab)
-	local r = {}
-	for k, v in pairs(tab) do
-		r[k] = copy_by_ft_type_ft(v)
-	end
-	return r
-end
-
 -- ft may be nil, type not.
 function M.get_snippets(ft, type)
 	if ft then
-		return copy_by_ft_type_ft(by_ft[type][ft])
+		return vim.list_slice(by_ft[type][ft])
 	else
-		return copy_by_ft_type(by_ft[type])
+		return vim.tbl_map(vim.list_slice, by_ft[type])
 	end
 end
 

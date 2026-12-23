@@ -26,7 +26,7 @@ local collection_loader = require("luasnip.loaders.collection_loader")
 local log = require("luasnip.util.log").new("lua-loader")
 local session = require("luasnip.session")
 local util = require("luasnip.util.util")
-local autotable = require("luasnip.util.auto_table").autotable
+local table_of_tables = require("luasnip.util.table").table_of_tables
 local tree_watcher = require("luasnip.loaders.fs_watchers").tree
 local path_watcher = require("luasnip.loaders.fs_watchers").path
 local digraph = require("luasnip.util.directed_graph")
@@ -201,7 +201,7 @@ function Collection.new(
 		add_opts = add_opts,
 		lazy = lazy,
 		-- store ft -> set of files that should be lazy-loaded.
-		lazy_files = autotable(2, { warn = false }),
+		lazy_files = table_of_tables(),
 		-- store, for all files in this collection, their filetype.
 		-- No need to always recompute it, and we can use this to store which
 		-- files belong to the collection.
@@ -349,7 +349,7 @@ function M.clean()
 	-- bit ugly, keep in sync with defaults in data.lua.
 	-- Don't anticipate those changing, so fine I guess.
 	Data.lua_collections = {}
-	Data.lua_ft_paths = autotable(2)
+	Data.lua_ft_paths = table_of_tables()
 end
 
 return M

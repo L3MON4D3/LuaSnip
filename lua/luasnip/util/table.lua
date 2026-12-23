@@ -27,7 +27,15 @@ local function unpack2(t)
 	return unpack(t, 1, t.n)
 end
 
+--- Create a table where missing values are created as empty tables on access.
+local function table_of_tables()
+	return vim.defaulttable(function()
+		return {}
+	end)
+end
+
 return {
+	table_of_tables = table_of_tables,
 	list_to_set = list_to_set,
 	pack = pack2,
 	unpack = unpack2,
