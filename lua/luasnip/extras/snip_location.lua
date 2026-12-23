@@ -32,23 +32,14 @@ local function range_highlight(line_start, line_end, hl_duration_ms)
 	vim.api.nvim_win_set_cursor(0, { line_start, 0 })
 
 	if hl_duration_ms > 0 then
-		local hl_buf = vim.api.nvim_get_current_buf()
-
-		-- highlight snippet for 1000ms
-		local id = vim.api.nvim_buf_set_extmark(
-			hl_buf,
-			session.ns_id,
-			line_start - 1,
+		vim.hl.range(
 			0,
-			{
-				-- one line below, at col 0 => entire last line is highlighted.
-				end_row = line_end - 1 + 1,
-				hl_group = "Visual",
-			}
+			session.ns_id,
+			"Visual",
+			{ line_start - 1, 0 },
+			{ line_end - 1, 0 },
+			{ regtype = "V", timeout = hl_duration_ms }
 		)
-		vim.defer_fn(function()
-			vim.api.nvim_buf_del_extmark(hl_buf, session.ns_id, id)
-		end, hl_duration_ms)
 	end
 end
 
@@ -114,7 +105,7 @@ function M.jump_to_snippet(snip, opts)
 	local ft = util.ternary(
 		vim.bo[0].filetype ~= "",
 		vim.bo[0].filetype,
-		vim.api.nvim_buf_get_name(0):match("%.([^%.]+)$")
+		vim.fs.ext(vim.api.nvim_buf_get_name(0))
 	)
 	if ft == "lua" then
 		if source.line then
