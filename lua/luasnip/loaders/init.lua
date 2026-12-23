@@ -119,14 +119,33 @@ function M.cleanup()
 	require("luasnip.loaders.from_vscode").clean()
 end
 
+local collection_loaders = {
+	{
+		module = "luasnip.loaders.from_lua",
+		collections_key = "lua_collections",
+	},
+	{
+		module = "luasnip.loaders.from_snipmate",
+		collections_key = "snipmate_collections",
+	},
+	{
+		module = "luasnip.loaders.from_vscode",
+		collections_key = "vscode_package_collections",
+	},
+}
+
 function M.load_lazy_loaded(bufnr)
 	local fts = loader_util.get_load_fts(bufnr)
 
 	for _, ft in ipairs(fts) do
 		if not session.loaded_fts[ft] then
-			require("luasnip.loaders.from_lua")._load_lazy_loaded_ft(ft)
-			require("luasnip.loaders.from_snipmate")._load_lazy_loaded_ft(ft)
-			require("luasnip.loaders.from_vscode")._load_lazy_loaded_ft(ft)
+			for _, loader in ipairs(collection_loaders) do
+				-- only require loaders that are in use, each of them loads
+				-- large parts of luasnip.
+				if #loader_data[loader.collections_key] > 0 then
+					require(loader.module)._load_lazy_loaded_ft(ft)
+				end
+			end
 		end
 		session.loaded_fts[ft] = true
 	end

@@ -1194,4 +1194,25 @@ describe("loaders:", function()
 			)
 		end
 	end)
+
+	it("only loads loaders that are in use.", function()
+		assert.eq(
+			{ true, false, false },
+			exec_lua(
+				[[
+					local names = { "from_lua", "from_snipmate", "from_vscode" }
+					for _, name in ipairs(names) do
+						package.loaded["luasnip.loaders." .. name] = nil
+					end
+					require("luasnip.loaders.from_lua").lazy_load({ paths = ... })
+					vim.cmd("set ft=lua")
+					return vim.tbl_map(function(name)
+						return package.loaded["luasnip.loaders." .. name] ~= nil
+					end, names)
+				]],
+				os.getenv("LUASNIP_SOURCE")
+					.. "/tests/data/lua-snippets/luasnippets"
+			)
+		)
+	end)
 end)
