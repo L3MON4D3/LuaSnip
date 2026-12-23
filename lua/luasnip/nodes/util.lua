@@ -126,6 +126,11 @@ local function enter_nodes_between(parent, child, no_move)
 	nodes[#nodes]:input_enter(no_move)
 end
 
+-- not used in here, but by recipes in the wiki.
+local function select_node(node)
+	feedkeys.select_range(node.mark:pos_begin_end_raw())
+end
+
 local function init_node_opts(opts)
 	local in_node = {}
 	if not opts then
@@ -1046,6 +1051,7 @@ return {
 	get_nodes_between = get_nodes_between,
 	leave_nodes_between = leave_nodes_between,
 	enter_nodes_between = enter_nodes_between,
+	select_node = select_node,
 	init_node_opts = init_node_opts,
 	snippet_extend_context = snippet_extend_context,
 	linkable_node = linkable_node,

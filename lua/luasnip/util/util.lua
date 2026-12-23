@@ -270,6 +270,14 @@ local function pos_cmp(pos1, pos2)
 	return 2 * cmp(pos1[1], pos2[1]) + cmp(pos1[2], pos2[2])
 end
 
+-- pos_add and pos_sub are not used in here, but by recipes in the wiki.
+local function pos_add(p1, p2)
+	return { p1[1] + p2[1], p1[2] + p2[2] }
+end
+local function pos_sub(p1, p2)
+	return { p1[1] - p2[1], p1[2] - p2[2] }
+end
+
 -- compute offset of `pos` into multiline string starting at `base_pos`.
 -- This is different from pos_sub because here the column-offset starts at zero
 -- when `pos` is on a line different from `base_pos`.
@@ -352,6 +360,8 @@ return {
 	nop = nop,
 	ternary = ternary,
 	pos_cmp = pos_cmp,
+	pos_add = pos_add,
+	pos_sub = pos_sub,
 	pos_offset = pos_offset,
 	pos_from_offset = pos_from_offset,
 	shallow_copy = shallow_copy,
