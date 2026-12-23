@@ -243,5 +243,31 @@ describe("Selection", function()
 		})
 	end)
 
-	it("does not destroy any registers.", function() end)
+	it("does not destroy any registers.", function()
+		feed("ifirst line<Cr>some word<Esc>")
+		-- fill "0, "1, "- and "z, and let the unnamed register point to "-.
+		feed([[ggyyjdw"zyegg0"_dd]])
+		feed([[oone two<Esc>0dw]])
+		exec_lua([[
+			function regs()
+				local res = {}
+				for name in ('"0123456789-z'):gmatch(".") do
+					res[name] = vim.fn.getreginfo(name)
+				end
+				return res
+			end
+			regs_pre = regs()
+		]])
+		assert.eq("-", exec_lua([[return regs_pre['"'].points_to]]))
+		feed("0ve<Tab><Esc>")
+		assert.eq({ "two" }, exec_lua("return vim.b.LUASNIP_SELECT_RAW"))
+		assert.is_true(exec_lua("return vim.deep_equal(regs_pre, regs())"))
+	end)
+
+	it("does not use text from a register for empty selections.", function()
+		exec_lua([[vim.fn.setreg("z", "register")]])
+		feed("v<Tab><Esc>")
+		assert.eq({ "" }, exec_lua("return vim.b.LUASNIP_SELECT_RAW"))
+		assert.eq("register", exec_lua([[return vim.fn.getreg("z")]]))
+	end)
 end)

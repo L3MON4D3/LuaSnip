@@ -32,21 +32,24 @@ local function get_min_indent(lines)
 	return min_indent
 end
 
-local function store_registers(...)
-	local names = { ... }
-	local restore_data = {}
+local function store_registers(names)
+	local registers = {}
 	for _, name in ipairs(names) do
-		restore_data[name] = {
-			data = vim.fn.getreg(name),
-			type = vim.fn.getregtype(name),
-		}
+		registers[name] = vim.fn.getreginfo(name)
 	end
-	return restore_data
+	return {
+		registers = registers,
+		-- `"` is not a register on its own, it only points to another one.
+		unnamed_points_to = vim.fn.getreginfo('"').points_to,
+	}
 end
 
 local function restore_registers(restore_data)
-	for name, name_restore_data in pairs(restore_data) do
-		vim.fn.setreg(name, name_restore_data.data, name_restore_data.type)
+	for name, info in pairs(restore_data.registers) do
+		vim.fn.setreg(name, info)
+	end
+	if restore_data.unnamed_points_to then
+		vim.fn.setreg('"', { points_to = restore_data.unnamed_points_to })
 	end
 end
 
@@ -61,10 +64,10 @@ local start_line, start_col, end_line, end_col
 local mode
 function M.pre_yank(yank_register)
 	-- store registers so we don't change any of them.
-	-- "" is affected since we perform a cut (s), 1-9 also (although :h
-	-- quote_number seems to state otherwise for cuts to specific registers..?).
-	saved_registers = store_registers(
-		"",
+	-- 1-9 are affected since we perform a cut (s) (although :h quote_number
+	-- seems to state otherwise for cuts to specific registers..?).
+	saved_registers = store_registers({
+		"0",
 		"1",
 		"2",
 		"3",
@@ -74,8 +77,11 @@ function M.pre_yank(yank_register)
 		"7",
 		"8",
 		"9",
-		yank_register
-	)
+		"-",
+		yank_register,
+	})
+	-- if the selection is empty, the register is not changed by yanking.
+	vim.fn.setreg(yank_register, {})
 
 	-- store data needed for de-indenting lines.
 	start_line = vim.fn.line("'<") - 1
