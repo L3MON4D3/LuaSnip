@@ -61,6 +61,26 @@ end
 -- how often it is iterated in the autocmd-callback).
 M.autocmd_watchers = {}
 
+-- notify all watchers in the list M[list_name] that realpath was written.
+local function notify_watchers(list_name, realpath)
+	-- remove stopped watchers.
+	-- Does not really matter whether we do this before or after the
+	-- callbacks, since stopped watchers already take care to not do
+	-- callbacks.
+	-- Doing this during the callback-invocations, however, would incur
+	-- some more complexity since ipairs does not support removal of
+	-- elements during the iteration.
+	M[list_name] = vim.tbl_filter(function(watcher)
+		-- this won't catch unstarted watchers, since they can't be in this
+		-- list in the first place.
+		return not watcher.stopped
+	end, M[list_name])
+
+	for _, watcher in ipairs(M[list_name]) do
+		watcher:BufWritePost_callback(realpath)
+	end
+end
+
 vim.api.nvim_create_augroup("_luasnip_fs_watcher", {})
 vim.api.nvim_create_autocmd({ "BufWritePost" }, {
 	callback = function(args)
@@ -80,22 +100,7 @@ vim.api.nvim_create_autocmd({ "BufWritePost" }, {
 			realpath
 		)
 
-		-- remove stopped watchers.
-		-- Does not really matter whether we do this before or after the
-		-- callbacks, since stopped watchers already take care to not do
-		-- callbacks.
-		-- Doing this during the callback-invocations, however, would incur
-		-- some more complexity since ipairs does not support removal of
-		-- elements during the iteration.
-		M.autocmd_watchers = vim.tbl_filter(function(watcher)
-			-- this won't catch unstarted watchers, since they can't be in this
-			-- list in the first place.
-			return not watcher.stopped
-		end, M.autocmd_watchers)
-
-		for _, watcher in ipairs(M.autocmd_watchers) do
-			watcher:BufWritePost_callback(realpath)
-		end
+		notify_watchers("autocmd_watchers", realpath)
 	end,
 	group = "_luasnip_fs_watcher",
 })
@@ -104,15 +109,7 @@ vim.api.nvim_create_autocmd({ "BufWritePost" }, {
 -- notified on a manual update (which right now is every watcher).
 M.active_watchers = {}
 function M.write_notify(realpath)
-	M.active_watchers = vim.tbl_filter(function(watcher)
-		-- this won't catch unstarted watchers, since they can't be in this
-		-- list in the first place.
-		return not watcher.stopped
-	end, M.active_watchers)
-
-	for _, watcher in ipairs(M.active_watchers) do
-		watcher:BufWritePost_callback(realpath)
-	end
+	notify_watchers("active_watchers", realpath)
 end
 
 --- Start notifying about changes of a path via libuv.
@@ -132,6 +129,89 @@ local function start_fs_event(path, callback)
 		return nil, err
 	end
 	return fs_event
+end
+
+-- start receiving notifications for path from all enabled providers.
+-- Also sets watcher.realpath, it is nil if path does not exist.
+local function start_notifications(watcher, path, log)
+	watcher.send_notifications = true
+
+	if watcher.fs_event_providers.libuv then
+		-- does not work on nfs-drive, at least if it's edited from another
+		-- machine.
+		local err
+		watcher.fs_event, err = start_fs_event(
+			path,
+			function(cb_err, relpath, events)
+				watcher:fs_event_callback(cb_err, relpath, events)
+			end
+		)
+
+		if not watcher.fs_event then
+			log.error(
+				"Could not start libuv-monitor for path %s due to error %s",
+				path,
+				err
+			)
+		else
+			log.info("Monitoring path %s with libuv-monitor.", path)
+		end
+	end
+
+	-- needed by BufWritePost-callback.
+	watcher.realpath = Path.normalize(path)
+
+	if watcher.fs_event_providers.autocmd then
+		if watcher.realpath then
+			-- receive notifications on BufWritePost.
+			table.insert(M.autocmd_watchers, watcher)
+			log.info("Monitoring path %s with autocmd-monitor.", path)
+		else
+			log.error(
+				"Could not resolve realpath for path %s, not enabling autocmd-monitor",
+				path
+			)
+		end
+	end
+
+	if watcher.realpath then
+		table.insert(M.active_watchers, watcher)
+	end
+end
+
+-- start watcher, or, if path does not exist yet, and lazy is set, wait until it
+-- is created.
+-- created_event is the callback called on its creation: new_file or new_dir.
+local function start_watcher(watcher, path, lazy, created_event, log)
+	if uv.fs_stat(path) or not lazy then
+		watcher:start()
+		return
+	end
+
+	-- path does not yet exist, need to create a watcher that notifies us
+	-- of its creation.
+	local parent_path = Path.parent(path)
+	if not parent_path then
+		error(("Could not find parent-path for %s"):format(path))
+	end
+
+	log.info(
+		"Path %s does not exist yet, watching %s for creation.",
+		path,
+		parent_path
+	)
+
+	local parent_watcher
+	parent_watcher = M.tree(parent_path, 1, {
+		[created_event] = function(full)
+			if full == path then
+				watcher:start()
+				-- path was created, stop watching.
+				parent_watcher:stop_self()
+			end
+		end,
+		-- use same providers.
+	}, { lazy = true, fs_event_providers = watcher.fs_event_providers })
 end
 
 --- Stop notifications, and release the handle.
@@ -154,7 +234,7 @@ end
 --- @field callbacks LuaSnip.FSWatcher.TreeCallbacks
 --- @field depth number How deep the root should be monitored.
 --- @field fs_event_providers {[LuaSnip.FSWatcher.FSEventProviders]: boolean}
---- @field root_realpath string? Set as soon as the watcher is started.
+--- @field realpath string? Realpath of root, set as soon as the watcher is started.
 local TreeWatcher = {}
 local TreeWatcher_mt = {
 	__index = TreeWatcher,
@@ -242,7 +322,7 @@ function TreeWatcher:BufWritePost_callback(realpath)
 		return
 	end
 
-	local root_relative = vim.fs.relpath(self.realpath_root, realpath)
+	local root_relative = vim.fs.relpath(self.realpath, realpath)
 	if not root_relative or root_relative == "." then
 		-- not inside this root.
 		return
@@ -287,55 +367,7 @@ function TreeWatcher:start()
 		return
 	end
 
-	self.send_notifications = true
-
-	if self.fs_event_providers.libuv then
-		-- does not work on nfs-drive, at least if it's edited from another
-		-- machine.
-		local err
-		self.fs_event, err = start_fs_event(
-			self.root,
-			function(cb_err, relpath, events)
-				self:fs_event_callback(cb_err, relpath, events)
-			end
-		)
-
-		if not self.fs_event then
-			log_tree.error(
-				"Could not start libuv-monitor for path %s due to error %s",
-				self.root,
-				err
-			)
-		else
-			log_tree.info(
-				"Monitoring root-directory %s with libuv-monitor.",
-				self.root
-			)
-		end
-	end
-
-	-- needed by BufWritePost-callback.
-	self.realpath_root = Path.normalize(self.root)
-
-	if self.fs_event_providers.autocmd then
-		if self.realpath_root then
-			-- receive notifications on BufWritePost.
-			table.insert(M.autocmd_watchers, self)
-			log_tree.info(
-				"Monitoring root-directory %s with autocmd-monitor.",
-				self.root
-			)
-		else
-			log_tree.error(
-				"Could not resolve realpath for root %s, not enabling autocmd-monitor",
-				self.root
-			)
-		end
-	end
-
-	if self.realpath_root then
-		table.insert(M.active_watchers, self)
-	end
+	start_notifications(self, self.root, log_tree)
 
 	-- do initial scan after starting the watcher.
 	-- Scanning first, and then starting the watcher leaves a period of time
@@ -489,36 +521,7 @@ function M.tree(root, depth, callbacks, opts)
 		fs_event_providers = fs_event_providers,
 	}, TreeWatcher_mt)
 
-	-- if the path does not yet exist, set watcher up s.t. it will start
-	-- watching when the directory is created.
-	if not uv.fs_stat(root) and lazy then
-		-- root does not yet exist, need to create a watcher that notifies us
-		-- of its creation.
-		local parent_path = Path.parent(root)
-		if not parent_path then
-			error(("Could not find parent-path for %s"):format(root))
-		end
-
-		log_tree.info(
-			"Path %s does not exist yet, watching %s for creation.",
-			root,
-			parent_path
-		)
-
-		local parent_watcher
-		parent_watcher = M.tree(parent_path, 1, {
-			new_dir = function(full)
-				if full == root then
-					o:start()
-					-- directory was created, stop watching.
-					parent_watcher:stop_self()
-				end
-			end,
-			-- use same providers.
-		}, { lazy = true, fs_event_providers = fs_event_providers })
-	else
-		o:start()
-	end
+	start_watcher(o, root, lazy, "new_dir", log_tree)
 
 	return o
 end
@@ -620,52 +623,9 @@ function PathWatcher:start()
 		-- stop() prevents start.
 		return
 	end
-	self.send_notifications = true
+	start_notifications(self, self.path, log_path)
 
-	if self.fs_event_providers.libuv then
-		-- does not work on nfs-drive, at least if it's edited from another
-		-- machine.
-		local err
-		self.fs_event, err = start_fs_event(
-			self.path,
-			function(cb_err, relpath, events)
-				self:fs_event_callback(cb_err, relpath, events)
-			end
-		)
-
-		if not self.fs_event then
-			log_path.error(
-				"Could not start libuv-monitor for file %s due to error %s",
-				self.path,
-				err
-			)
-		else
-			log_path.info("Monitoring file %s with libuv-monitor.", self.path)
-		end
-	end
-
-	local realpath = Path.normalize(self.path)
-	-- needed by BufWritePost-callback, which is also used by write_notify.
-	self.realpath = realpath
-
-	if self.fs_event_providers.autocmd then
-		if realpath then
-			-- path exists, add file-monitor.
-			table.insert(M.autocmd_watchers, self)
-			log_path.info("Monitoring file %s with autocmd-monitor.", self.path)
-		else
-			log_path.error(
-				"Could not resolve realpath for file %s, not enabling BufWritePost-monitor",
-				self.path
-			)
-		end
-	end
-
-	if realpath then
-		table.insert(M.active_watchers, self)
-	end
-
-	if realpath then
+	if self.realpath then
 		-- path exists, notify.
 		self:add()
 		-- no else, never added the path, never call remove.
@@ -705,37 +665,7 @@ function M.path(path, callbacks, opts)
 		fs_event_providers = fs_event_providers,
 	}, PathWatcher_mt)
 
-	-- if the path does not yet exist, set watcher up s.t. it will start
-	-- watching when the directory is created.
-	if not uv.fs_stat(path) and lazy then
-		-- root does not yet exist, need to create a watcher that notifies us
-		-- of its creation.
-		local parent_path = Path.parent(path)
-		if not parent_path then
-			error(("Could not find parent-path for %s"):format(path))
-		end
-
-		log_path.info(
-			"Path %s does not exist yet, watching %s for creation.",
-			path,
-			parent_path
-		)
-
-		local parent_watcher
-		parent_watcher = M.tree(parent_path, 1, {
-			-- in path_watcher, watch for new file.
-			new_file = function(full)
-				log_path.info("Path: %s %s", full, path)
-				if full == path then
-					o:start()
-					-- directory was created, stop watching.
-					parent_watcher:stop_self()
-				end
-			end,
-		}, { lazy = true, fs_event_providers = fs_event_providers })
-	else
-		o:start()
-	end
+	start_watcher(o, path, lazy, "new_file", log_path)
 
 	return o
 end

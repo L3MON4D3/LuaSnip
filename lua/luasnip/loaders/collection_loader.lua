@@ -3,6 +3,7 @@
 local loader_util = require("luasnip.loaders.util")
 local session = require("luasnip.session")
 local Data = require("luasnip.loaders.data")
+local table_of_tables = require("luasnip.util.table").table_of_tables
 
 local M = {}
 
@@ -37,6 +38,8 @@ end
 --- @field new_collection function Constructor for a collection.
 --- @field collections_key string Collections are stored in this list in
 --- `loaders/data.lua`.
+--- @field ft_paths_key string The files of each filetype are stored in this
+--- table in `loaders/data.lua`.
 --- @field get_roots fun(paths: string[]?): string[] Find the roots of all
 --- existing collections. If `paths` is nil, search the runtimepath.
 --- @field get_lazy_roots fun(paths: string[]): string[] Find the roots of
@@ -128,6 +131,17 @@ function M.new(opts)
 		do
 			loader._load_lazy_loaded_ft(ft)
 		end
+	end
+
+	-- stop all collections, and forget about the files they contain.
+	-- Doesn't reset caches, there's no reason to discard the already-loaded
+	-- snippets as long as they're unchanged.
+	function loader.clean()
+		for _, collection in ipairs(Data[opts.collections_key]) do
+			collection:stop()
+		end
+		Data[opts.collections_key] = {}
+		Data[opts.ft_paths_key] = table_of_tables()
 	end
 
 	return loader

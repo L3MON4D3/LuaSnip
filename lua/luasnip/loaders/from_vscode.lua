@@ -37,17 +37,16 @@ local function read_json(fname)
 		return nil
 	end
 
-	local fname_extension = vim.fs.ext(fname)
-	if json_decoders[fname_extension] == nil then
+	local decode = json_decoders[vim.fs.ext(fname)]
+	if not decode then
 		log.error(
 			"`%s` was expected to have file-extension either `json`, `jsonc` or `code-snippets`, but doesn't.",
 			fname
 		)
 		return nil
 	end
-	local fname_decoder = json_decoders[fname_extension]
 
-	local status, result = pcall(fname_decoder, data)
+	local status, result = pcall(decode, data)
 	if status then
 		return result
 	else
@@ -252,7 +251,7 @@ function SnippetfileWatcher.new(
 			refresh_notify(ft)
 		end
 	end
-	local ok, err_or_watcher = pcall(path_watcher, path, {
+	o.watcher = path_watcher(path, {
 		add = load_all_fts,
 		change = function()
 			load_all_fts()
@@ -261,19 +260,6 @@ function SnippetfileWatcher.new(
 			clean_invalidated()
 		end,
 	}, { lazy = lazy, fs_event_providers = fs_event_providers })
-
-	if not ok then
-		-- has to be handled by caller, we can't really proceed if the creation
-		-- failed.
-		error(
-			("Could not create path_watcher for path %s: %s"):format(
-				path,
-				err_or_watcher
-			)
-		)
-	end
-
-	o.watcher = err_or_watcher
 
 	return o
 end
@@ -343,16 +329,11 @@ function Collection.new(
 		end
 	end
 
-	local ok, watcher_or_err = pcall(path_watcher, manifest_path, {
+	o.manifest_watcher = path_watcher(manifest_path, {
 		-- don't handle removals for now.
 		add = update_manifest,
 		change = update_manifest,
 	}, { lazy = lazy_watcher, fs_event_providers = fs_event_providers })
-
-	if not ok then
-		error(("Could not create watcher: %s"):format(watcher_or_err))
-	end
-	o.manifest_watcher = watcher_or_err
 
 	log.info("Initialized snippet-collection with manifest %s", manifest_path)
 
@@ -489,6 +470,7 @@ end
 local M = collection_loader.new({
 	new_collection = Collection.new,
 	collections_key = "vscode_package_collections",
+	ft_paths_key = "vscode_ft_paths",
 	get_roots = get_manifests,
 	get_lazy_roots = get_lazy_manifests,
 	log = log,
@@ -499,8 +481,6 @@ function M.load_standalone(opts)
 
 	local lazy = vim.nonnil(opts.lazy, false)
 	local add_opts = loader_util.make_add_opts(opts)
-	local fs_event_providers =
-		vim.nonnil(opts.fs_event_providers, { autocmd = true, libuv = false })
 
 	local path
 	if not lazy then
@@ -522,7 +502,7 @@ function M.load_standalone(opts)
 		SnippetfileWatcher.new,
 		path,
 		"all",
-		fs_event_providers,
+		opts.fs_event_providers,
 		lazy,
 		function()
 			local data = Data.vscodesnippets_cache:fetch(path)
@@ -544,19 +524,13 @@ function M.load_standalone(opts)
 	table.insert(Data.vscode_standalone_watchers, watcher_or_err)
 end
 
+local clean_packages = M.clean
 function M.clean()
-	for _, collection in ipairs(Data.vscode_package_collections) do
-		collection:stop()
-	end
-	Data.vscode_package_collections = {}
+	clean_packages()
 	for _, standalone_watcher in ipairs(Data.vscode_standalone_watchers) do
 		standalone_watcher:stop()
 	end
 	Data.vscode_standalone_watchers = {}
-
-	Data.vscode_ft_paths = table_of_tables()
-	-- don't reset cache, there's no reason to discard the already-loaded
-	-- snippets as long as they're unchanged.
 end
 
 return M

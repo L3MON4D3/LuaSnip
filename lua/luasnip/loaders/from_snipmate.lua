@@ -204,7 +204,7 @@ function Collection.new(
 	}, Collection_mt)
 
 	-- only register files up to a depth of 2.
-	local ok, err_or_watcher = pcall(tree_watcher, root, 2, {
+	o.watcher = tree_watcher(root, 2, {
 		-- don't handle removals for now.
 		new_file = function(path)
 			---@as LuaSnip.Loaders.Snipmate.FileCategory
@@ -226,12 +226,6 @@ function Collection.new(
 			end)
 		end,
 	}, { lazy = lazy_watcher, fs_event_providers = fs_event_providers })
-
-	if not ok then
-		error(("Could not create watcher: %s"):format(err_or_watcher))
-	end
-
-	o.watcher = err_or_watcher
 
 	log.info("Initialized snippet-collection at `%s`", root)
 
@@ -386,21 +380,12 @@ end
 local M = collection_loader.new({
 	new_collection = Collection.new,
 	collections_key = "snipmate_collections",
+	ft_paths_key = "snipmate_ft_paths",
 	get_roots = function(paths)
 		return loader_util.resolve_root_paths(paths, "snippets")
 	end,
 	get_lazy_roots = loader_util.resolve_lazy_root_paths,
 	log = log,
 })
-
-function M.clean()
-	for _, collection in ipairs(Data.snipmate_collections) do
-		collection:stop()
-	end
-	Data.snipmate_collections = {}
-	Data.snipmate_ft_paths = table_of_tables()
-	-- don't reset cache, snippets are correctly updated on file-change anyway,
-	-- and there is no persistent data passed on.
-end
 
 return M

@@ -10,7 +10,6 @@ local M = {}
 -- used to map cache-name to name passed to format.
 local clean_name = {
 	vscode_packages = "vscode",
-	vscode_standalone = "vscode-standalone",
 	snipmate = "snipmate",
 	lua = "lua",
 }
@@ -58,7 +57,6 @@ function M.edit_snippet_files(opts)
 			-- concat files from all loaders for the selected filetype ft.
 			for cache_name, ft_file_set in pairs({
 				vscode_packages = loader_data.vscode_ft_paths[ft],
-				vscode_standalone = {},
 				snipmate = loader_data.snipmate_ft_paths[ft],
 				lua = loader_data.lua_ft_paths[ft],
 			}) do
@@ -97,8 +95,6 @@ function M.edit_snippet_files(opts)
 		end
 	end
 
-	local ft_filter = opts.ft_filter or util.yes
-
 	local all_fts = {}
 	vim.list_extend(all_fts, util.get_snippet_filetypes())
 	vim.list_extend(
@@ -107,12 +103,7 @@ function M.edit_snippet_files(opts)
 	)
 	vim.list.unique(all_fts)
 
-	local filtered_fts = {}
-	for _, ft in ipairs(all_fts) do
-		if ft_filter(ft) then
-			table.insert(filtered_fts, ft)
-		end
-	end
+	local filtered_fts = vim.tbl_filter(opts.ft_filter or util.yes, all_fts)
 
 	if #filtered_fts == 1 then
 		ft_edit_picker(filtered_fts[1])

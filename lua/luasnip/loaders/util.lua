@@ -44,12 +44,7 @@ local function ft_filter(include, exclude)
 	include = include and tbl.list_to_set(include)
 
 	return function(lang)
-		if exclude[lang] then
-			return false
-		end
-		if include == nil or include[lang] then
-			return true
-		end
+		return not exclude[lang] and (not include or include[lang] == true)
 	end
 end
 
@@ -124,16 +119,14 @@ local function normalize_opts(opts)
 		lazy_paths = vim.split(lazy_paths, ",")
 	end
 
-	local fs_event_providers =
-		vim.nonnil(opts.fs_event_providers, { autocmd = true, libuv = false })
-
 	return {
 		paths = paths,
 		lazy_paths = lazy_paths,
 		include = include,
 		exclude = exclude,
 		add_opts = add_opts,
-		fs_event_providers = fs_event_providers,
+		-- the default is set in fs_watchers.
+		fs_event_providers = opts.fs_event_providers,
 	}
 end
 
