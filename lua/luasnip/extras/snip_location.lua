@@ -1,5 +1,6 @@
 local Source = require("luasnip.session.snippet_collection.source")
 local util = require("luasnip.util.util")
+local session = require("luasnip.session")
 
 -- stylua: ignore
 local tsquery_parse =
@@ -26,7 +27,9 @@ local function lua_find_function_call_node_at(bufnr, line)
 		end
 	end
 	error(
-		"Query for `(function_call)` starting at line %s did not yield a result."
+		("Query for `(function_call)` starting at line %s did not yield a result."):format(
+			line
+		)
 	)
 end
 
@@ -41,7 +44,7 @@ local function range_highlight(line_start, line_end, hl_duration_ms)
 		-- highlight snippet for 1000ms
 		local id = vim.api.nvim_buf_set_extmark(
 			hl_buf,
-			ls.session.ns_id,
+			session.ns_id,
 			line_start - 1,
 			0,
 			{
@@ -51,7 +54,7 @@ local function range_highlight(line_start, line_end, hl_duration_ms)
 			}
 		)
 		vim.defer_fn(function()
-			vim.api.nvim_buf_del_extmark(hl_buf, ls.session.ns_id, id)
+			vim.api.nvim_buf_del_extmark(hl_buf, session.ns_id, id)
 		end, hl_duration_ms)
 	end
 end
@@ -66,21 +69,20 @@ local function json_find_snippet_definition(bufnr, filetype, snippet_name)
 	local root = parser:parse()[1]:root()
 	-- don't want to pass through whether this file is json or jsonc, just use
 	-- parser-language.
-	local query = tsquery_parse(
-		parser:lang(),
-		([[
-		(pair
-		  key: (string (string_content) @key (#eq? @key "%s"))
-		) @snippet
-	]]):format(snippet_name)
-	)
-	for id, node, _ in query:iter_captures(root, bufnr) do
-		if
-			query.captures[id] == "snippet"
-			and node:parent():parent() == root
-		then
-			-- return first match.
-			return { node:range() }
+	local query = tsquery_parse(parser:lang(), [[(pair key: (string) @key)]])
+	for _, key_node, _ in query:iter_captures(root, bufnr) do
+		local pair_node = key_node:parent()
+		-- only consider keys of the top-level object.
+		if pair_node:parent():parent() == root then
+			-- the text of the node is a valid json-string.
+			local ok, key = pcall(
+				vim.json.decode,
+				vim.treesitter.get_node_text(key_node, bufnr)
+			)
+			if ok and key == snippet_name then
+				-- return first match.
+				return { pair_node:range() }
+			end
 		end
 	end
 
@@ -92,7 +94,7 @@ local function json_find_snippet_definition(bufnr, filetype, snippet_name)
 end
 
 local function win_edit(file)
-	vim.api.nvim_command(":e " .. file)
+	vim.cmd.edit(vim.fn.fnameescape(file))
 end
 
 function M.jump_to_snippet(snip, opts)
@@ -178,8 +180,7 @@ function M.jump_to_snippet(snip, opts)
 end
 
 function M.jump_to_active_snippet(opts)
-	local active_node =
-		require("luasnip.session").current_nodes[vim.api.nvim_get_current_buf()]
+	local active_node = session.current_nodes[vim.api.nvim_get_current_buf()]
 	if not active_node then
 		print("No active snippet.")
 		return

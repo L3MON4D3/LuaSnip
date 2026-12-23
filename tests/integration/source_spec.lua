@@ -2,6 +2,7 @@ local ls_helpers = require("helpers")
 local exec_lua, feed, exec =
 	ls_helpers.exec_lua, ls_helpers.feed, ls_helpers.exec
 local Screen = require("test.functional.ui.screen")
+local assert = ls_helpers.assert
 
 describe("loaders:", function()
 	local screen
@@ -173,6 +174,43 @@ describe("loaders:", function()
 			                                                  |]],
 		})
 	end)
+
+	it(
+		"vscode: finds snippets with special characters in their name",
+		function()
+			setup({
+				setup_extend = { loaders_store_source = true },
+				setup_parsers = true,
+			})
+			-- it should not rely on any globals either.
+			local range = exec_lua([[
+			local add_snippets = ls.add_snippets
+			ls = nil
+			local dir = vim.fn.tempname() .. "/a%b #c"
+			vim.fn.mkdir(dir, "p")
+			vim.fn.writefile({
+				'{',
+				'  "other": { "prefix": "a", "body": { "a \\"b\\"": "" } },',
+				'  "a \\"b\\"": {',
+				'    "prefix": "b",',
+				'    "body": "b"',
+				'  }',
+				'}'
+			}, dir .. "/snip.json")
+
+			local Source = require("luasnip.session.snippet_collection.source")
+			local snip = s({ trig = "b", name = 'a "b"' }, { t"b" })
+			-- only added snippets have an id, which is needed to store the source.
+			add_snippets("all", { snip })
+			Source.set(snip, Source.from_location(dir .. "/snip.json"))
+			require("luasnip.extras.snip_location").jump_to_snippet(snip)
+
+			local source = Source.get(snip)
+			return { vim.fn.expand("%:t"), source.line, source.line_end }
+		]])
+			assert.eq({ "snip.json", 3, 6 }, range)
+		end
+	)
 
 	it(
 		"lua: highlights definition (should always work, the lua-parser is installed by default).",
