@@ -5,21 +5,14 @@ local SELECT_DEDENT = "LUASNIP_SELECT_DEDENT"
 local TM_SELECT = "LUASNIP_TM_SELECT"
 
 function M.retrieve()
-	local ok, val = pcall(vim.api.nvim_buf_get_var, 0, SELECT_RAW)
-	if ok then
-		local result = {
-			val,
-			vim.api.nvim_buf_get_var(0, SELECT_DEDENT),
-			vim.api.nvim_buf_get_var(0, TM_SELECT),
-		}
+	local raw, dedent, tm_select =
+		vim.b[SELECT_RAW], vim.b[SELECT_DEDENT], vim.b[TM_SELECT]
 
-		vim.api.nvim_buf_del_var(0, SELECT_RAW)
-		vim.api.nvim_buf_del_var(0, SELECT_DEDENT)
-		vim.api.nvim_buf_del_var(0, TM_SELECT)
+	vim.b[SELECT_RAW] = nil
+	vim.b[SELECT_DEDENT] = nil
+	vim.b[TM_SELECT] = nil
 
-		return unpack(result)
-	end
-	return {}, {}, {}
+	return raw or {}, dedent or {}, tm_select or {}
 end
 
 local function get_min_indent(lines)
@@ -140,9 +133,9 @@ function M.post_yank(yank_register)
 		end
 	end
 
-	vim.api.nvim_buf_set_var(0, SELECT_RAW, chunks)
-	vim.api.nvim_buf_set_var(0, SELECT_DEDENT, select_dedent)
-	vim.api.nvim_buf_set_var(0, TM_SELECT, tm_select)
+	vim.b[SELECT_RAW] = chunks
+	vim.b[SELECT_DEDENT] = select_dedent
+	vim.b[TM_SELECT] = tm_select
 
 	lines = nil
 	start_line, start_col, end_line, end_col = nil, nil, nil, nil
