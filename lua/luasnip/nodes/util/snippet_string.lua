@@ -18,7 +18,7 @@ function M.new(initial_str, metadata)
 	local o = {
 		initial_str and table.concat(initial_str, "\n"),
 		marks = {},
-		metadata = metadata,
+		metadata = metadata or {},
 	}
 	return setmetatable(o, SnippetString_mt)
 end
@@ -203,6 +203,9 @@ end
 function SnippetString.concat(a, b)
 	a = to_snippetstring(a):flatcopy()
 	b = to_snippetstring(b):flatcopy()
+	-- bit wasteful to compute a:str here.
+	-- Think about caching the total length of the snippetString.
+	local a_len = #a:str()
 	vim.list_extend(a, b)
 
 	-- now, this means we may have duplicated mark-ids.
@@ -212,9 +215,7 @@ function SnippetString.concat(a, b)
 	-- An alternative would be to modify the mark-ids to be non-overlapping, but
 	-- then we may not be able to retrieve all marks.
 	for _, mark in ipairs(b.marks) do
-		-- bit wasteful to compute a:str here.
-		-- Think about caching the total length of the snippetString.
-		mark.pos = mark.pos + #a:str()
+		mark.pos = mark.pos + a_len
 	end
 
 	vim.list_extend(a.marks, b.marks)
@@ -359,9 +360,9 @@ local function _replace(self, replacements, snipstr_map)
 								-- update string in snipstr_map.
 								snipstr_map[snip] = snipstr_map[snip]:sub(
 									1,
-									repl.from - v_from_from - 1
+									repl.from - v_from_from
 								) .. repl.str .. snipstr_map[snip]:sub(
-									repl.to - v_to_from + 1
+									repl.to - v_to_from + 2
 								)
 								error(true)
 							else
@@ -390,8 +391,12 @@ local function _replace(self, replacements, snipstr_map)
 			self[v_i_from] = from_str:sub(1, repl.from - v_from_from)
 				.. repl.str
 				.. to_str:sub(repl.to - v_to_from + 1 + 1)
-			-- start-position of string has to be updated.
-			snipstr_map[self][v_i_from] = v_from_from
+			-- the other components touched by this range are now part of the
+			-- first one.
+			for j = v_i_to, v_i_from + 1, -1 do
+				table.remove(self, j)
+				table.remove(snipstr_map[self], j)
+			end
 		end
 
 		-- update marks.
@@ -410,7 +415,8 @@ local function _replace(self, replacements, snipstr_map)
 
 				-- For now, shift the mark to the beginning or end of the newly
 				-- inserted text, depending on rgrav.
-				mark.pos = (mark.rgrav and repl.to + 1 or repl.from)
+				mark.pos = repl.from
+					+ (mark.rgrav and #repl.str or 0)
 					- self_offset
 			end
 			-- in this case the replacement is completely behind the marks
@@ -433,7 +439,7 @@ local function upper(self)
 				pre = function(node)
 					if node.static_text then
 						if M.isinstance(node.static_text) then
-							node.static_text:_upper()
+							upper(node.static_text)
 						else
 							str_util.multiline_upper(node.static_text)
 						end
@@ -454,7 +460,7 @@ local function lower(self)
 				pre = function(node)
 					if node.static_text then
 						if M.isinstance(node.static_text) then
-							node.static_text:_lower()
+							lower(node.static_text)
 						else
 							str_util.multiline_lower(node.static_text)
 						end
