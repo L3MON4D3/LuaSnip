@@ -28,22 +28,6 @@ describe("treesitter-postfix", function()
 
 	for _, reparse_mode in ipairs({ [["live"]], [["copy"]], [[nil]] }) do
 		it(("Default-case works [%s]"):format(reparse_mode), function()
-			if
-				exec_lua(
-					[[return vim.version().major == 0 and vim.version().minor < 9]]
-				)
-			then
-				-- make sure we throw a readable error.
-				local err = exec_lua(
-					[[return {pcall(require, "luasnip.extras.treesitter_postfix")}]]
-				)[2]
-				assert(
-					err:match(
-						"treesitter_postfix does not support neovim < 0.9"
-					)
-				)
-				return
-			end
 			-- overrides snippet from previous iteration.
 			exec_lua(([=[
 				local ts_post = require("luasnip.extras.treesitter_postfix").treesitter_postfix
@@ -102,14 +86,6 @@ describe("treesitter-postfix", function()
 			})
 		end)
 		it(("Builtin functions work [%s]"):format(reparse_mode), function()
-			if
-				exec_lua(
-					[[return vim.version().major == 0 and vim.version().minor < 9]]
-				)
-			then
-				return
-			end
-
 			-- overrides snippet from previous iteration.
 			exec_lua(([=[
 				local ts_post = require("luasnip.extras.treesitter_postfix").treesitter_postfix

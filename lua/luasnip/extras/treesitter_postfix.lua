@@ -1,9 +1,3 @@
-if not require("luasnip.util.vimversion").ge(0, 9, 0) then
-	-- need LanguageTree:tree_for_range and don't want to go through the hassle
-	-- of differentiating multiple version of query.get/parse.
-	error("treesitter_postfix does not support neovim < 0.9")
-end
-
 local snip = require("luasnip.nodes.snippet").S
 local ts = require("luasnip.extras._treesitter")
 local node_util = require("luasnip.nodes.util")

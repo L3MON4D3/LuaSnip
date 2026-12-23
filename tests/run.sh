@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 
-NVIM_PATH="${LUASNIP_SOURCE}/deps/nvim_multiversion/worktree_master"
+# run.sh <worktree>: run ${TEST_FILE} with the neovim in deps/nvim_multiversion/<worktree>.
+
+NVIM_PATH="${LUASNIP_SOURCE}/deps/nvim_multiversion/$1"
 
 # for neovim
 export VIMRUNTIME=${NVIM_PATH}/runtime

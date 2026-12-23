@@ -1,3 +1,7 @@
+if vim.fn.has("nvim-0.13") == 0 then
+	error("LuaSnip requires at least Nvim 0.13")
+end
+
 local util = require("luasnip.util.util")
 local lazy_table = require("luasnip.util.lazy_table")
 local types = require("luasnip.util.types")
