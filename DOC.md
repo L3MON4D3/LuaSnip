@@ -3848,6 +3848,12 @@ These are the settings you can provide to `luasnip.setup()`:
   Enabling this means that the definition of any snippet can be jumped to via
   [Extras-Snippet-Location](#snippet-location), but also entails slightly
   increased memory consumption (and load-time, but it's not really noticeable).
+- `override_vim_snippet`, boolean, disabled by default. If enabled, the functions
+  `expand`, `active`, `jump` and `stop` of Neovim's built-in `vim.snippet` are
+  replaced with their LuaSnip-equivalents.  
+  This means that everything that uses `vim.snippet` will use LuaSnip instead,
+  most notably completion via `vim.lsp.completion` and the default mappings,
+  which use `<Tab>` and `<S-Tab>` to jump inside an active snippet.
 
 # Troubleshooting
 

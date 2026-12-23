@@ -131,6 +131,13 @@ c = {
 			end)
 		end
 
+		local vim_snippet = require("luasnip.util.vim_snippet")
+		if session.config.override_vim_snippet then
+			vim_snippet.enable()
+		else
+			vim_snippet.disable()
+		end
+
 		if session.config.cut_selection_keys then
 			vim.keymap.set(
 				"x",
