@@ -1696,4 +1696,29 @@ describe("snippets_basic", function()
 		assert.is_true(not ok)
 		assert.non_nil(err:match("Node at position 1 is already initialized"))
 	end)
+
+	it("get_pattern_expand_helper expands the pattern of a trigger.", function()
+		-- used by completion-plugins.
+		assert.eq(
+			{ "a%d+b.c", "axb.c", 0 },
+			exec_lua([[
+				local snip = s({ trig = "a%d+b(.)c", regTrig = true }, { t"x" })
+				ls.snip_expand(snip:get_pattern_expand_helper())
+				local expanded = vim.api.nvim_get_current_line()
+
+				vim.api.nvim_buf_set_text(0, 0, 1, 0, 4, {"x"})
+				ls.jump(1)
+				ls.jump(1)
+				-- the helper is removed as soon as $0 is reached.
+				vim.wait(1000, function()
+					return not ls.get_active_snip()
+				end)
+				return {
+					expanded,
+					vim.api.nvim_get_current_line(),
+					ls.get_active_snip() and 1 or 0
+				}
+			]])
+		)
+	end)
 end)
