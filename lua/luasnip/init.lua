@@ -64,10 +64,19 @@ end
 local function api_do(fn, ...)
 	api_enter()
 
-	local fn_res = fn(...)
+	-- make sure to always leave: as long as jump_active is set, all autocommands
+	-- are ignored.
+	local ok, res_or_err = xpcall(fn, function(err)
+		log.error("%s", debug.traceback(tostring(err), 2))
+		return err
+	end, ...)
 	api_leave()
 
-	return fn_res
+	if not ok then
+		-- 0: err already contains its position.
+		error(res_or_err, 0)
+	end
+	return res_or_err
 end
 
 -- returns matching snippet (needs to be copied before usage!) and its expand-

@@ -29,6 +29,7 @@ local function select_choice()
 	ls._active_update_dependents()
 
 	if not session.active_choice_nodes[vim.api.nvim_get_current_buf()] then
+		ls._api_leave()
 		print("Active choice was removed while updating a dynamicNode.")
 		return
 	end

@@ -16,6 +16,24 @@ local function change(dir)
 	exec_lua("ls.change_choice(...)", dir)
 end
 
+describe("api", function()
+	it("does not remain active after an error.", function()
+		ls_helpers.clear()
+		ls_helpers.session_setup_luasnip()
+		assert.eq(
+			{ false, true },
+			exec_lua([[
+				local ok, err = pcall(ls.snip_expand, s("err", {
+					f(function() error("some error") end, {})
+				}))
+				return { ok, err:match("some error$") ~= nil }
+			]])
+		)
+
+		assert.is_false(exec_lua("return ls.session.jump_active"))
+	end)
+end)
+
 describe("session", function()
 	local screen
 
