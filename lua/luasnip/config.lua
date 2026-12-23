@@ -62,7 +62,7 @@ c = {
 			conf.link_children = user_config.history
 
 			-- unset key to prevent handling twice.
-			conf.history = nil
+			user_config.history = nil
 		end
 
 		if user_config.store_selection_keys ~= nil then

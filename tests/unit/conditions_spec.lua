@@ -238,6 +238,15 @@ describe("expand_conditions", function()
 			assert.is_true(foo())
 		end)
 	end)
+	it("all operators return conditions", function()
+		assert.is_true(exec_lua([[
+			local make = require("luasnip.extras.conditions").make_condition
+			local t = make(function() return true end)
+			local f = make(function() return false end)
+			-- xnor can only be combined further if it returns a condition.
+			return (-(t % f) * (t % t) + f)()
+		]]))
+	end)
 	describe("line_end", function()
 		it("is at begin", function()
 			local function foo()

@@ -188,7 +188,7 @@ local function format_nodes(str, nodes, opts)
 	str = table.concat(lines, "\n")
 
 	-- pop format_nodes's opts
-	for key, _ in ipairs(defaults) do
+	for key, _ in pairs(defaults) do
 		opts[key] = nil
 	end
 

@@ -38,9 +38,9 @@ local condition_mt = {
 	-- might be counter intuitive, but as we can't use '==' (must return bool)
 	-- it's best to use something weird (doesn't have to be used)
 	__mod = function(o1, o2)
-		return function(...)
+		return M.make_condition(function(...)
 			return o1(...) == o2(...)
-		end
+		end)
 	end,
 	-- use table like a function by overloading __call
 	__call = function(tab, line_to_cursor, matched_trigger, captures)
