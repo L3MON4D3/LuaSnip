@@ -411,7 +411,11 @@ function M.scratch_mv_T(scratch_from, scratch_to)
 	)
 end
 function M.scratch_touch(scratch_rel)
-	os.execute(('touch "%s/%s"'):format(scratchdir_path, scratch_rel))
+	-- don't use `touch`: whether it also sets the time of a file it just created,
+	-- which triggers another fs-event, depends on the implementation.
+	local path = scratchdir_path .. "/" .. scratch_rel
+	vim.uv.fs_close(vim.uv.fs_open(path, "a", tonumber("644", 8)))
+	vim.uv.fs_utime(path, os.time(), os.time())
 end
 
 function M.scratch_clear()
