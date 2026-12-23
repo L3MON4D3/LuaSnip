@@ -58,7 +58,7 @@ describe("FunctionNode", function()
 		exec_lua("ls.snip_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-			^a -> a == a                                       |
+			{3:^a} -> a == a                                       |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -117,7 +117,7 @@ describe("FunctionNode", function()
 		]])
 		screen:expect({
 			grid = [[
-			^b{3:bbb} aaaa                                         |
+			{3:^bbbb} aaaa                                         |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -187,7 +187,7 @@ describe("FunctionNode", function()
 			exec_lua("ls.snip_expand(" .. snip .. ")")
 			screen:expect({
 				grid = [[
-			^c{3:ccc} aaaa                                         |
+			{3:^cccc} aaaa                                         |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})
@@ -198,7 +198,7 @@ describe("FunctionNode", function()
 
 			screen:expect({
 				grid = [[
-			cccc ^b{3:bbb}bbbbcccc                                 |
+			cccc {3:^bbbb}bbbbcccc                                 |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})
@@ -221,7 +221,7 @@ describe("FunctionNode", function()
 			exec_lua("ls.change_choice(1)")
 			screen:expect({
 				grid = [[
-			aaaa ^b{3:bbb}bbbbaaaa                                 |
+			aaaa {3:^bbbb}bbbbaaaa                                 |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})

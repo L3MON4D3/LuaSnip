@@ -2,6 +2,7 @@ local ls_helpers = require("helpers")
 local exec_lua, feed, exec =
 	ls_helpers.exec_lua, ls_helpers.feed, ls_helpers.exec
 local Screen = require("test.functional.ui.screen")
+local assert = ls_helpers.assert
 
 describe("Selection", function()
 	local screen
@@ -140,7 +141,7 @@ describe("Selection", function()
 			grid = [[
 			as{3:df qw}er                                         |
 			as{3:df qw}er                                         |
-			as{3:df q}^wer                                         |
+			as{3:df q^w}er                                         |
 			{0:~                                                 }|
 			{0:~                                                 }|
 			{0:~                                                 }|
@@ -167,7 +168,7 @@ describe("Selection", function()
 		feed("<Esc><C-V>kkllll")
 		screen:expect({
 			grid = [[
-			asdf qwe{3:r   }^                                      |
+			asdf qwe{3:r   ^ }                                     |
 			asdf qwe{3:r    }                                     |
 			asdf qwe{3:r    }                                     |
 			{0:~                                                 }|
@@ -194,7 +195,7 @@ describe("Selection", function()
 		feed("i   𝔼f-𝔼abc<Esc>vbb")
 		screen:expect({
 			grid = [[
-			   𝔼f^-{3:𝔼abc}                                        |
+			   𝔼f{3:^-𝔼abc}                                        |
 			{0:~                                                 }|
 			{0:~                                                 }|
 			{0:~                                                 }|
@@ -220,7 +221,7 @@ describe("Selection", function()
 		feed("i   ‖͚asdf‖͚qwer<Esc>vbbh")
 		screen:expect({
 			grid = [[
-			   ‖͚asd^f{3:‖͚qwer}                                     |
+			   ‖͚asd{3:^f‖͚qwer}                                     |
 			{0:~                                                 }|
 			{0:~                                                 }|
 			{0:~                                                 }|

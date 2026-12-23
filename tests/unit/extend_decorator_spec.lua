@@ -1,5 +1,6 @@
 local ls_helpers = require("helpers")
-local exec_lua, exec = ls_helpers.exec_lua, ls_helpers.exec
+local exec_lua, exec, assert =
+	ls_helpers.exec_lua, ls_helpers.exec, ls_helpers.assert
 
 describe("luasnip.util.extend_decorator", function()
 	ls_helpers.clear()

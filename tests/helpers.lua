@@ -6,6 +6,24 @@ if not helpers_ok then
 	end
 end
 
+-- The harness of nvim >= 0.13 does not inject these into the environment of the
+-- spec-files. They all load this module first, so provide them here.
+local testutil_ok, testutil = pcall(require, "test.testutil")
+if testutil_ok then
+	for _, name in ipairs({
+		"describe",
+		"it",
+		"pending",
+		"setup",
+		"teardown",
+		"before_each",
+		"after_each",
+		"finally",
+	}) do
+		_G[name] = _G[name] or testutil[name]
+	end
+end
+
 local test_assert_ok, test_assert = pcall(require, "test.assert")
 local assert = {}
 if not test_assert_ok then
@@ -22,19 +40,21 @@ if not test_assert_ok then
 else
 	assert.eq = test_assert.eq
 	assert.no_error = function(fn)
-		local ok, _ = pcall(fn)
-		return ok
+		assert.eq(true, (pcall(fn)))
 	end
 	assert.has_error = function(fn)
-		local ok, _ = pcall(fn)
-		return not ok
+		assert.eq(false, (pcall(fn)))
 	end
-	assert.is_true = test_assert.is_true
-	assert.is_false = test_assert.is_false
+	assert.is_true = function(val)
+		assert.eq(true, val)
+	end
+	assert.is_false = function(val)
+		assert.eq(false, val)
+	end
 end
 
 assert.non_nil = function(val)
-	return val ~= nil
+	assert.eq(true, val ~= nil)
 end
 
 helpers = helpers()

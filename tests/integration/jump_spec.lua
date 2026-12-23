@@ -44,7 +44,7 @@ describe("Jumping", function()
 		exec_lua("ls.snip_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-            augroup ^G{3:roupName}AuGroup                          |
+            augroup {3:^GroupName}AuGroup                          |
                     au!                                       |
                     au CursorHold * redrawstatus              |
             augroup end                                       |
@@ -70,7 +70,7 @@ describe("Jumping", function()
 			grid = [[
           augroup GroupNameAuGroup                          |
                   au!                                       |
-                  au ^C{3:ursorHold * redrawstatus}              |
+                  au {3:^CursorHold * redrawstatus}              |
           augroup end                                       |
           {2:-- SELECT --}                                      |
         ]],
@@ -89,7 +89,7 @@ describe("Jumping", function()
 		screen:expect({
 			grid = [[
             asdf                                              |
-            핓s㕥f^a{3:sdf}                                        |
+            핓s㕥f{3:^asdf}                                        |
             asdf핓sdf                                         |
             {0:~                                                 }|
             {2:-- SELECT --}                                      |
@@ -101,7 +101,7 @@ describe("Jumping", function()
 			grid = [[
             asdf                                              |
             핓s㕥fasdf                                        |
-            asdf^핓{3:sdf}                                         |
+            asdf{3:^핓sdf}                                         |
             {0:~                                                 }|
             {2:-- SELECT --}                                      |
         ]],
@@ -186,7 +186,7 @@ describe("Jumping", function()
 		exec_lua("ls.snip_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-            ^abcd                                              |
+            {3:^a}bcd                                              |
             {0:~                                                 }|
             {0:~                                                 }|
             {0:~                                                 }|

@@ -61,7 +61,7 @@ describe("DynamicNode", function()
 		-- selected and indented.
 		screen:expect({
 			grid = [[
-			        yep ^l{3:ine1}                                 |
+			        yep {3:^line1}                                 |
 			{3:        line2}                                     |
 			{2:-- SELECT --}                                      |]],
 		})
@@ -85,7 +85,7 @@ describe("DynamicNode", function()
 		exec_lua("ls.snip_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-			^p{3:reset}preset                                      |
+			{3:^preset}preset                                      |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -112,7 +112,7 @@ describe("DynamicNode", function()
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			nomorepresetreset^n{3:omorepresetreset}                |
+			nomorepresetreset{3:^nomorepresetreset}                |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -138,7 +138,7 @@ describe("DynamicNode", function()
 		-- one char of selection is just the cursor, so no ${3:...}.
 		screen:expect({
 			grid = [[
-			^abab                                              |
+			{3:^a}bab                                              |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -147,7 +147,7 @@ describe("DynamicNode", function()
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			c^bcb                                              |
+			c{3:^b}cb                                              |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -181,7 +181,7 @@ describe("DynamicNode", function()
 		exec_lua("ls.snip_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-			^aasample_text                                     |
+			{3:^a}asample_text                                     |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -247,7 +247,7 @@ describe("DynamicNode", function()
 		exec_lua("ls.snip_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-			^aaa                                               |
+			{3:^a}aa                                               |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -298,7 +298,7 @@ describe("DynamicNode", function()
 		exec_lua("ls.snip_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-			^a{3:aa}aaa                                            |
+			{3:^aaa}aaa                                            |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -385,7 +385,7 @@ describe("DynamicNode", function()
 		]])
 		screen:expect({
 			grid = [[
-    ^e{3:sdf}                                              |
+    {3:^esdf}                                              |
     {0:~                                                 }|
     {2:-- SELECT --}                                      |
   ]],
@@ -425,7 +425,7 @@ describe("DynamicNode", function()
 			exec_lua("ls.lsp_expand('${1:asdf}')")
 			screen:expect({
 				grid = [[
-    e^e{3:sdf}sdf                                          |
+    e{3:^esdf}sdf                                          |
     {0:~                                                 }|
     {2:-- SELECT --}                                      |
   ]],
@@ -448,7 +448,7 @@ describe("DynamicNode", function()
 
 		screen:expect({
 			grid = [[
-    ^e{3:esdf}                                             |
+    {3:^eesdf}                                             |
     {0:~                                                 }|
     {2:-- SELECT --}                                      |
   ]],

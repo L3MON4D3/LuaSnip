@@ -234,7 +234,7 @@ describe("snippets_basic", function()
 		exec_lua("ls.jump(-1)")
 		screen:expect({
 			grid = [[
-			a[^a{3:[]ab}]ab                                        |
+			a[{3:^a[]ab}]ab                                        |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			unchanged = true,
@@ -254,7 +254,7 @@ describe("snippets_basic", function()
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			a[^a{3:[]ab}]ab                                        |
+			a[{3:^a[]ab}]ab                                        |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -394,7 +394,7 @@ describe("snippets_basic", function()
 			exec_lua("ls.jump(-1)")
 			screen:expect({
 				grid = [[
-			a[^a{3:[]ab}]ab                                        |
+			a[{3:^a[]ab}]ab                                        |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 				unchanged = true,
@@ -450,7 +450,7 @@ describe("snippets_basic", function()
 			exec_lua("ls.jump(1)")
 			screen:expect({
 				grid = [[
-			a[^a{3:[]ab}]ab                                        |
+			a[{3:^a[]ab}]ab                                        |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 				unchanged = true,
@@ -896,14 +896,14 @@ describe("snippets_basic", function()
 		exec_lua("ls.jump(-1)")
 		screen:expect({
 			grid = [[
-			aa^d{3:d}ccee                                          |
+			aa{3:^dd}ccee                                          |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
 		exec_lua("ls.jump(-1)")
 		screen:expect({
 			grid = [[
-			aadd^c{3:c}ee                                          |
+			aadd{3:^cc}ee                                          |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -918,14 +918,14 @@ describe("snippets_basic", function()
 		exec_lua("ls.jump(-1)")
 		screen:expect({
 			grid = [[
-			^a{3:a}bbddccee                                        |
+			{3:^aa}bbddccee                                        |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			aa^b{3:b}ddccee                                        |
+			aa{3:^bb}ddccee                                        |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -997,28 +997,28 @@ describe("snippets_basic", function()
 			exec_lua("ls.jump(-1)")
 			exec_lua("ls.jump(-1)")
 			screen:expect([[
-				shifts dNode? ^a{3:lso shifts dNode }dNode2 dNode1 refr|
+				shifts dNode? {3:^also shifts dNode }dNode2 dNode1 refr|
 				esh dNode                                         |
 				{2:-- SELECT --}                                      |]])
 
 			exec_lua("ls.jump(1)")
 			screen:expect([[
-				shifts dNode? also shifts dNode dNode2 ^d{3:Node1 }refr|
+				shifts dNode? also shifts dNode dNode2 {3:^dNode1 }refr|
 				esh dNode                                         |
 				{2:-- SELECT --}                                      |]])
 			exec_lua("ls.jump(1)")
 			screen:expect([[
-				shifts dNode? also shifts dNode ^d{3:Node2 }dNode1 refr|
+				shifts dNode? also shifts dNode {3:^dNode2 }dNode1 refr|
 				esh dNode                                         |
 				{2:-- SELECT --}                                      |]])
 			exec_lua("ls.jump(1)")
 			screen:expect([[
-				shifts dNode? also shifts dNode dNode2 dNode1 ^r{3:efr}|
+				shifts dNode? also shifts dNode dNode2 dNode1 {3:^refr}|
 				{3:esh dNode }                                        |
 				{2:-- SELECT --}                                      |]])
 			exec_lua("ls.jump(1)")
 			screen:expect([[
-				^s{3:hifts dNode? }also shifts dNode dNode2 dNode1 refr|
+				{3:^shifts dNode? }also shifts dNode dNode2 dNode1 refr|
 				esh dNode                                         |
 				{2:-- SELECT --}                                      |]])
 			exec_lua("ls.jump(1)")
@@ -1311,7 +1311,7 @@ describe("snippets_basic", function()
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			( 0-( ^0{3:-text} )text )                              |
+			( 0-( {3:^0-text} )text )                              |
 			                                                  |
 			{2:-- SELECT --}                                      |]],
 		})
@@ -1333,7 +1333,7 @@ describe("snippets_basic", function()
 			exec_lua("ls.expand()")
 			screen:expect({
 				grid = [[
-			( ^1 )0                                            |
+			( {3:^1} )0                                            |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})
@@ -1341,7 +1341,7 @@ describe("snippets_basic", function()
 			exec_lua("ls.expand()")
 			screen:expect({
 				grid = [[
-			( ( ^1 )0 )0                                       |
+			( ( {3:^1} )0 )0                                       |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})
@@ -1353,7 +1353,7 @@ describe("snippets_basic", function()
 			exec_lua("ls.jump(1) ls.jump(1) ls.jump(-1)")
 			screen:expect({
 				grid = [[
-			( ( 1 )0 )^0                                       |
+			( ( 1 )0 ){3:^0}                                       |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})
@@ -1373,7 +1373,7 @@ describe("snippets_basic", function()
 		exec_lua("ls.expand()")
 		screen:expect({
 			grid = [[
-			( ^1 )0                                            |
+			( {3:^1} )0                                            |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -1382,7 +1382,7 @@ describe("snippets_basic", function()
 		exec_lua("ls.expand()")
 		screen:expect({
 			grid = [[
-			( ( ^1 )0 )0                                       |
+			( ( {3:^1} )0 )0                                       |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -1393,7 +1393,7 @@ describe("snippets_basic", function()
 		exec_lua("ls.jump(1) ls.jump(1) ls.jump(-1)")
 		screen:expect({
 			grid = [[
-			( ^({3: 1 )0} )0                                       |
+			( {3:^( 1 )0} )0                                       |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -1444,7 +1444,7 @@ describe("snippets_basic", function()
 		exec_lua([[ls.jump(1)]])
 		screen:expect({
 			grid = [[
-			a^b{3:cccdddd}bcccdddda                                |
+			a{3:^bcccdddd}bcccdddda                                |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -1452,7 +1452,7 @@ describe("snippets_basic", function()
 		exec_lua([[ls.jump(1)]])
 		screen:expect({
 			grid = [[
-			ab^c{3:ccdddd}bcccdddda                                |
+			ab{3:^cccdddd}bcccdddda                                |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -1486,7 +1486,7 @@ describe("snippets_basic", function()
 		exec_lua([[ls.jump(-1)]])
 		screen:expect({
 			grid = [[
-			$^\{3:rightarrow s}$                                   |
+			${3:^\rightarrow s}$                                   |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})

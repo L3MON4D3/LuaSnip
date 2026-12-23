@@ -33,7 +33,7 @@ describe("selection", function()
 		-- looks a bit weird, but is correct.
 		screen:expect({
 			grid = [[
-			text^s{3:ome text}text                                 |
+			text{3:^some text}text                                 |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			unchanged = true,
@@ -150,7 +150,7 @@ describe("selection", function()
 		-- ^ denotes cursor, has to be behind "f".
 		screen:expect({
 			grid = [[
-			asdf^                                              |
+			asdf{3:^ }                                             |
 			{3:second line}                                       |
 			{2:-- SELECT --}                                      |]],
 		})
