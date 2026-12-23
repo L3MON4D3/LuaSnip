@@ -22,6 +22,7 @@
 -- different lazy_load-calls).
 
 local loader_util = require("luasnip.loaders.util")
+local collection_loader = require("luasnip.loaders.collection_loader")
 local log = require("luasnip.util.log").new("lua-loader")
 local session = require("luasnip.session")
 local util = require("luasnip.util.util")
@@ -35,8 +36,6 @@ local clean_invalidated =
 	require("luasnip.session.enqueueable_operations").clean_invalidated
 
 local Data = require("luasnip.loaders.data")
-
-local M = {}
 
 -- ASSUMPTION: this function will only be called inside the snippet-constructor,
 -- to find the location of the lua-loaded file calling it.
@@ -243,26 +242,9 @@ end
 function Collection:add_file(path, ft)
 	Data.lua_ft_paths[ft][path] = true
 
-	if self.lazy then
-		if not session.loaded_fts[ft] then
-			log.info(
-				"Registering lazy-load-snippets for ft `%s` from file `%s`",
-				ft,
-				path
-			)
-
-			-- only register to load later.
-			self.lazy_files[ft][path] = true
-			return
-		else
-			log.info(
-				"Filetype `%s` is already active, loading immediately.",
-				ft
-			)
-		end
+	if collection_loader.register_file(self, path, ft, log) then
+		self:load_file(path, ft)
 	end
-
-	self:load_file(path, ft)
 end
 function Collection:load_file(path, ft)
 	log.info("Adding snippets for filetype `%s` from file `%s`", ft, path)
@@ -350,94 +332,15 @@ function Collection:stop()
 	end
 end
 
-function M._load_lazy_loaded_ft(ft)
-	log.info("Loading lazy-load-snippets for filetype `%s`", ft)
-
-	for _, collection in ipairs(Data.lua_collections) do
-		collection:do_lazy_load(ft)
-	end
-end
-
-local function _load(lazy, opts)
-	local o = loader_util.normalize_opts(opts)
-
-	local collection_roots =
-		loader_util.resolve_root_paths(o.paths, "luasnippets")
-	local lazy_roots = loader_util.resolve_lazy_root_paths(o.lazy_paths)
-
-	log.info(
-		"Found roots `%s` for paths `%s`.",
-		vim.inspect(collection_roots),
-		vim.inspect(o.paths)
-	)
-	if o.paths and #o.paths ~= #collection_roots then
-		log.warn(
-			"Could not resolve all collection-roots for paths `%s`: only found `%s`",
-			vim.inspect(o.paths),
-			vim.inspect(collection_roots)
-		)
-	end
-
-	log.info(
-		"Determined roots `%s` for lazy_paths `%s`.",
-		vim.inspect(lazy_roots),
-		vim.inspect(o.lazy_paths)
-	)
-	if o.lazy_paths and #o.lazy_paths ~= #lazy_roots then
-		log.warn(
-			"Could not resolve all collection-roots for lazy_paths `%s`: only found `%s`",
-			vim.inspect(o.lazy_paths),
-			vim.inspect(lazy_roots)
-		)
-	end
-
-	for paths_lazy, roots in pairs({
-		[true] = lazy_roots,
-		[false] = collection_roots,
-	}) do
-		for _, collection_root in ipairs(roots) do
-			local ok, coll_or_err = pcall(
-				Collection.new,
-				collection_root,
-				lazy,
-				o.include,
-				o.exclude,
-				o.add_opts,
-				paths_lazy,
-				o.fs_event_providers
-			)
-
-			if not ok then
-				log.error(
-					"Could not create collection at %s: %s",
-					collection_root,
-					coll_or_err
-				)
-			else
-				table.insert(Data.lua_collections, coll_or_err)
-			end
-		end
-	end
-end
-
---- Load lua-snippet-collections immediately.
---- @param opts LuaSnip.Loaders.LoadOpts?
-function M.load(opts)
-	_load(false, opts)
-end
-
---- Load lua-snippet-collections on demand.
---- @param opts LuaSnip.Loaders.LoadOpts?
-function M.lazy_load(opts)
-	_load(true, opts)
-
-	-- load for current buffer on startup.
-	for _, ft in
-		ipairs(loader_util.get_load_fts(vim.api.nvim_get_current_buf()))
-	do
-		M._load_lazy_loaded_ft(ft)
-	end
-end
+local M = collection_loader.new({
+	new_collection = Collection.new,
+	collections_key = "lua_collections",
+	get_roots = function(paths)
+		return loader_util.resolve_root_paths(paths, "luasnippets")
+	end,
+	get_lazy_roots = loader_util.resolve_lazy_root_paths,
+	log = log,
+})
 
 function M.clean()
 	for _, collection in ipairs(Data.lua_collections) do

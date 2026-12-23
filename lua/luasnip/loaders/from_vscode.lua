@@ -1,5 +1,6 @@
 local util = require("luasnip.util.util")
 local loader_util = require("luasnip.loaders.util")
+local collection_loader = require("luasnip.loaders.collection_loader")
 local Path = require("luasnip.util.path")
 local log = require("luasnip.util.log").new("vscode-loader")
 local autotable = require("luasnip.util.auto_table").autotable
@@ -363,26 +364,9 @@ end
 function Collection:add_file(path, ft)
 	Data.vscode_ft_paths[ft][path] = true
 
-	if self.lazy then
-		if not session.loaded_fts[ft] then
-			log.info(
-				"Registering lazy-load-snippets for ft `%s` from file `%s`",
-				ft,
-				path
-			)
-
-			-- only register to load later.
-			self.lazy_files[ft][path] = true
-			return
-		else
-			log.info(
-				"Filetype `%s` is already active, loading immediately.",
-				ft
-			)
-		end
+	if collection_loader.register_file(self, path, ft, log) then
+		self:load_file(path, ft)
 	end
-
-	self:load_file(path, ft)
 end
 
 function Collection:load_file(path, ft)
@@ -428,8 +412,6 @@ function Collection:do_lazy_load(ft)
 		self:load_file(file, ft)
 	end
 end
-
-local M = {}
 
 local function get_rtp_paths()
 	return vim.list_extend(
@@ -487,113 +469,31 @@ end
 ---@return string[]
 local function get_lazy_manifests(paths)
 	local lazy_manifest_paths = {}
-	if paths then
-		-- list of directories, convert to list of existing manifest-files.
-		if type(paths) == "string" then
-			paths = vim.split(paths, ",")
-		end
-		for _, dir in ipairs(paths) do
-			local absolute_dir = Path.expand_maybe_nonexisting(dir)
+	for _, dir in ipairs(paths) do
+		local absolute_dir = Path.expand_maybe_nonexisting(dir)
 
-			table.insert(
-				lazy_manifest_paths,
-				Path.join(absolute_dir, "package.json")
-			)
-			table.insert(
-				lazy_manifest_paths,
-				Path.join(absolute_dir, "package.jsonc")
-			)
-		end
+		table.insert(
+			lazy_manifest_paths,
+			Path.join(absolute_dir, "package.json")
+		)
+		table.insert(
+			lazy_manifest_paths,
+			Path.join(absolute_dir, "package.jsonc")
+		)
 	end
 
 	return lazy_manifest_paths
 end
 
-local function _load(lazy, opts)
-	local o = loader_util.normalize_opts(opts)
-
-	local manifests = get_manifests(o.paths)
-	local lazy_manifests = get_lazy_manifests(o.lazy_paths)
-
-	log.info(
-		"Found manifests `%s` for paths `%s`.",
-		vim.inspect(manifests),
-		vim.inspect(o.paths)
-	)
-	if o.paths and #o.paths ~= #manifests then
-		log.warn(
-			"Could not resolve all manifests for paths `%s`: only found `%s`",
-			vim.inspect(o.paths),
-			vim.inspect(manifests)
-		)
-	end
-
-	log.info(
-		"Determined roots `%s` for lazy_paths `%s`.",
-		vim.inspect(lazy_manifests),
-		vim.inspect(o.lazy_paths)
-	)
-	-- two lazy manifests from each lazy directory.
-	if 2 * #o.lazy_paths ~= #lazy_manifests then
-		log.warn(
-			"Could not resolve all manifests for lazy_paths `%s`: only found `%s`",
-			vim.inspect(o.lazy_paths),
-			vim.inspect(lazy_manifests)
-		)
-	end
-
-	for is_lazy, manifest_paths in pairs({
-		[true] = lazy_manifests,
-		[false] = manifests,
-	}) do
-		for _, manifest_path in ipairs(manifest_paths) do
-			local ok, coll_or_err = pcall(
-				Collection.new,
-				manifest_path,
-				lazy,
-				o.include,
-				o.exclude,
-				o.add_opts,
-				is_lazy,
-				o.fs_event_providers
-			)
-
-			if not ok then
-				log.error(
-					"Could not create collection for manifest %s: %s",
-					manifest_path,
-					coll_or_err
-				)
-			else
-				table.insert(Data.vscode_package_collections, coll_or_err)
-			end
-		end
-	end
-end
-
-function M._load_lazy_loaded_ft(ft)
-	log.info("Loading lazy-load-snippets for filetype `%s`", ft)
-
-	for _, collection in ipairs(Data.vscode_package_collections) do
-		collection:do_lazy_load(ft)
-	end
-	-- no need to lazy_load standalone-snippets.
-end
-
-function M.load(opts)
-	_load(false, opts)
-end
-
-function M.lazy_load(opts)
-	_load(true, opts)
-
-	-- load for current buffer on startup.
-	for _, ft in
-		ipairs(loader_util.get_load_fts(vim.api.nvim_get_current_buf()))
-	do
-		M._load_lazy_loaded_ft(ft)
-	end
-end
+-- only handles packages, not standalone-snippets: those are added to `all`,
+-- which is always active, so there is no need to wait for their filetype.
+local M = collection_loader.new({
+	new_collection = Collection.new,
+	collections_key = "vscode_package_collections",
+	get_roots = get_manifests,
+	get_lazy_roots = get_lazy_manifests,
+	log = log,
+})
 
 function M.load_standalone(opts)
 	opts = opts or {}

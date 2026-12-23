@@ -1,4 +1,5 @@
 local loader_util = require("luasnip.loaders.util")
+local collection_loader = require("luasnip.loaders.collection_loader")
 local util = require("luasnip.util.util")
 local Path = require("luasnip.util.path")
 local autotable = require("luasnip.util.auto_table").autotable
@@ -257,27 +258,10 @@ function Collection:add_file(path, add_ft)
 	-- register known file.
 	Data.snipmate_ft_paths[add_ft][path] = true
 
-	if self.lazy then
-		if not session.loaded_fts[add_ft] then
-			log.info(
-				"Registering lazy-load-snippets for ft `%s` from file `%s`",
-				add_ft,
-				path
-			)
-
-			-- only register to load later.
-			self.lazy_files[add_ft][path] = true
-			return
-		else
-			log.info(
-				"Filetype `%s` is already active, loading immediately.",
-				add_ft
-			)
-		end
+	if collection_loader.register_file(self, path, add_ft, log) then
+		-- extended filetypes will be loaded in load_file.
+		self:load_file(path, add_ft, "SkipIfLoaded")
 	end
-
-	-- extended filetypes will be loaded in load_file.
-	self:load_file(path, add_ft, "SkipIfLoaded")
 end
 
 --- @alias LuaSnip.Loaders.Snipmate.SkipLoad
@@ -399,97 +383,15 @@ function Collection:stop()
 	self.watcher:stop()
 end
 
-local M = {}
-
-function M._load_lazy_loaded_ft(ft)
-	log.info("Loading lazy-load-snippets for filetype `%s`", ft)
-
-	for _, collection in ipairs(Data.snipmate_collections) do
-		collection:do_lazy_load(ft)
-	end
-end
-
---- Generalized loading of collections.
---- @param lazy boolean Whether the collection should be loaded lazily.
---- @param opts LuaSnip.Loaders.LoadOpts?
-local function _load(lazy, opts)
-	local o = loader_util.normalize_opts(opts)
-
-	local collection_roots = loader_util.resolve_root_paths(o.paths, "snippets")
-	local lazy_roots = loader_util.resolve_lazy_root_paths(o.lazy_paths)
-
-	log.info(
-		"Found roots `%s` for paths `%s`.",
-		vim.inspect(collection_roots),
-		vim.inspect(o.paths)
-	)
-	if o.paths and #o.paths ~= #collection_roots then
-		log.warn(
-			"Could not resolve all collection-roots for paths `%s`: only found `%s`",
-			vim.inspect(o.paths),
-			vim.inspect(collection_roots)
-		)
-	end
-
-	log.info(
-		"Determined roots `%s` for lazy_paths `%s`.",
-		vim.inspect(lazy_roots),
-		vim.inspect(o.lazy_paths)
-	)
-	if o.lazy_paths and #o.lazy_paths ~= #lazy_roots then
-		log.warn(
-			"Could not resolve all collection-roots for lazy_paths `%s`: only found `%s`",
-			vim.inspect(o.lazy_paths),
-			vim.inspect(lazy_roots)
-		)
-	end
-
-	for paths_lazy, roots in pairs({
-		[true] = lazy_roots,
-		[false] = collection_roots,
-	}) do
-		for _, collection_root in ipairs(roots) do
-			local ok, coll_or_err = pcall(
-				Collection.new,
-				collection_root,
-				lazy,
-				o.include,
-				o.exclude,
-				o.add_opts,
-				paths_lazy,
-				o.fs_event_providers
-			)
-
-			if not ok then
-				log.error(
-					"Could not create collection at %s: %s",
-					collection_root,
-					coll_or_err
-				)
-			else
-				table.insert(Data.snipmate_collections, coll_or_err)
-			end
-		end
-	end
-end
-
---- Load snipmate-snippet-collections immediately.
---- @param opts LuaSnip.Loaders.LoadOpts?
-function M.load(opts)
-	_load(false, opts)
-end
-
---- Load snipmate-snippet-collections on demand.
---- @param opts LuaSnip.Loaders.LoadOpts?
-function M.lazy_load(opts)
-	_load(true, opts)
-	-- load for current buffer on startup.
-	for _, ft in
-		ipairs(loader_util.get_load_fts(vim.api.nvim_get_current_buf()))
-	do
-		M._load_lazy_loaded_ft(ft)
-	end
-end
+local M = collection_loader.new({
+	new_collection = Collection.new,
+	collections_key = "snipmate_collections",
+	get_roots = function(paths)
+		return loader_util.resolve_root_paths(paths, "snippets")
+	end,
+	get_lazy_roots = loader_util.resolve_lazy_root_paths,
+	log = log,
+})
 
 function M.clean()
 	for _, collection in ipairs(Data.snipmate_collections) do
