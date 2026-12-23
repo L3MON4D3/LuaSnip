@@ -176,7 +176,7 @@ local function generate_resolve_expand_param(match_tsnode, user_resolver)
 			}
 		end
 
-		local ret = {
+		return node_util.extend_expand_params({
 			trigger = matched_trigger,
 			captures = captures,
 			clear_region = {
@@ -190,28 +190,7 @@ local function generate_resolve_expand_param(match_tsnode, user_resolver)
 				},
 			},
 			env_override = env,
-		}
-
-		if user_resolver then
-			local user_res = user_resolver(
-				snippet,
-				line_to_cursor,
-				matched_trigger,
-				captures
-			)
-			if user_res then
-				ret = vim.tbl_deep_extend(
-					"force",
-					ret,
-					user_res,
-					{ env_override = {} }
-				)
-			else
-				return nil
-			end
-		end
-
-		return ret
+		}, user_resolver, snippet, line_to_cursor, matched_trigger, captures)
 	end
 end
 

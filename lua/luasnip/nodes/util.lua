@@ -970,7 +970,22 @@ local function restore_cursor_pos_relative(node, data)
 	end
 end
 
+--- Extend the result of a `resolveExpandParams`-function by that of a function
+--- provided by the user.
+--- @param params table
+--- @param user_resolve function? accepts the remaining arguments.
+--- @return table? params nil if the snippet should not be expanded.
+local function extend_expand_params(params, user_resolve, ...)
+	if not user_resolve then
+		return params
+	end
+	local user_params = user_resolve(...)
+	return user_params and vim.tbl_deep_extend("force", params, user_params)
+		or nil
+end
+
 return {
+	extend_expand_params = extend_expand_params,
 	subsnip_init_children = subsnip_init_children,
 	init_child_positions_func = init_child_positions_func,
 	make_args_absolute = make_args_absolute,

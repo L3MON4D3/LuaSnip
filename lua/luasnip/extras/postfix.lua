@@ -18,7 +18,7 @@ local function wrap_resolve_expand_params(match_pattern, user_resolve)
 		end
 
 		local pos = util.get_cursor_0ind()
-		local res = {
+		return node_util.extend_expand_params({
 			clear_region = {
 				from = { pos[1], pos[2] - #postfix_match - #match },
 				to = pos,
@@ -26,20 +26,7 @@ local function wrap_resolve_expand_params(match_pattern, user_resolve)
 			env_override = {
 				POSTFIX_MATCH = postfix_match,
 			},
-		}
-
-		if user_resolve then
-			local user_res =
-				user_resolve(snippet, line_to_cursor, match, captures)
-			if user_res then
-				res = vim.tbl_deep_extend("force", res, user_res, {
-					env_override = {},
-				})
-			else
-				return nil
-			end
-		end
-		return res
+		}, user_resolve, snippet, line_to_cursor, match, captures)
 	end
 end
 
