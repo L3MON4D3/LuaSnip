@@ -84,18 +84,8 @@ local function search_lua_rtp(modulename)
 end
 
 local function _luasnip_load_file(file)
-	-- vim.loader.enabled does not seem to be official api, so always reset
-	-- if the loader is available.
-	-- To be sure, even pcall it, in case there are conditions under which
-	-- it might error.
-	if vim.loader then
-		-- pcall, not sure if this can fail in some way..
-		-- Does not seem like it though
-		local ok, res = pcall(vim.loader.reset, file)
-		if not ok then
-			log.warn("Could not reset cache for file %s\n: %s", file, res)
-		end
-	end
+	-- the cache may contain an outdated version of the file.
+	vim.loader.reset(file)
 
 	local func, error_msg = loadfile(file)
 	if error_msg then

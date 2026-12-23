@@ -5,7 +5,7 @@ local snippet_collection = require("luasnip.session.snippet_collection")
 local log = require("luasnip.util.log").new("loaders")
 
 local function filetypelist_to_set(list)
-	util.validate("list", list, { "table" }, true)
+	vim.validate("list", list, { "table" }, true)
 
 	if not list then
 		return list
@@ -33,11 +33,7 @@ local function split_lines(filestring)
 	else -- dos
 		newline_code = "\r\n"
 	end
-	return vim.split(
-		filestring,
-		newline_code,
-		{ plain = true, trimemtpy = false }
-	)
+	return vim.split(filestring, newline_code, { plain = true })
 end
 
 local function non_nil(v)
@@ -274,7 +270,7 @@ local function normalize_opts(opts)
 	end
 
 	local fs_event_providers =
-		util.if_nil(opts.fs_event_providers, { autocmd = true, libuv = false })
+		vim.nonnil(opts.fs_event_providers, { autocmd = true, libuv = false })
 
 	return {
 		paths = paths,

@@ -611,7 +611,7 @@ local function _snip_expand(snippet, opts)
 	-- override with current position if none given.
 	opts.pos = opts.pos or util.get_cursor_0ind()
 	opts.jump_into_func = opts.jump_into_func or _jump_into_default
-	opts.indent = util.if_nil(opts.indent, true)
+	opts.indent = vim.nonnil(opts.indent, true)
 
 	snip.trigger = opts.expand_params.trigger or snip.trigger
 	snip.captures = opts.expand_params.captures or {}
@@ -967,7 +967,7 @@ local function read_docstring_cache()
 	local content = file:read("*a")
 	file:close()
 
-	local ok, docstrings = pcall(util.json_decode, content)
+	local ok, docstrings = pcall(vim.json.decode, content)
 	return ok and docstrings or nil
 end
 
@@ -997,7 +997,7 @@ function API.store_snippet_docstrings(snippet_table)
 	if not file then
 		error(("Could not write docstrings: %s"):format(err))
 	end
-	file:write(util.json_encode(docstrings))
+	file:write(vim.json.encode(docstrings))
 	file:close()
 end
 
@@ -1252,9 +1252,9 @@ end
 ---
 ---@param opts LuaSnip.Opts.AddSnippets? Optional arguments.
 function API.add_snippets(ft, snippets, opts)
-	util.validate("filetype", ft, { "string", "nil" })
-	util.validate("snippets", snippets, { "table" })
-	util.validate("opts", opts, { "table", "nil" })
+	vim.validate("filetype", ft, { "string", "nil" })
+	vim.validate("snippets", snippets, { "table" })
+	vim.validate("opts", opts, { "table", "nil" })
 
 	opts = opts or {}
 
@@ -1274,7 +1274,7 @@ function API.add_snippets(ft, snippets, opts)
 		default_priority = opts.default_priority,
 	})
 
-	if util.if_nil(opts.refresh_notify, true) then
+	if vim.nonnil(opts.refresh_notify, true) then
 		for ft_, _ in pairs(snippets) do
 			API.refresh_notify(ft_)
 		end
@@ -1307,8 +1307,8 @@ end
 function API.activate_node(opts)
 	opts = opts or {}
 	local pos = opts.pos or util.get_cursor_0ind()
-	local strict = util.if_nil(opts.strict, false)
-	local select = util.if_nil(opts.select, true)
+	local strict = vim.nonnil(opts.strict, false)
+	local select = vim.nonnil(opts.select, true)
 
 	-- find tree-node the snippet should be inserted at (could be before another node).
 	local _, _, _, node = node_util.snippettree_find_undamaged_node(pos, {

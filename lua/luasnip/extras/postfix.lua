@@ -49,10 +49,10 @@ local function postfix(context, nodes, opts)
 	opts = opts or {}
 	local user_callback = vim.tbl_get(opts, "callbacks", -1, events.pre_expand)
 
-	util.validate("context", context, { "string", "table" })
-	util.validate("nodes", nodes, "table")
-	util.validate("opts", opts, "table")
-	util.validate("user_callback", user_callback, { "function" }, true)
+	vim.validate("context", context, { "string", "table" })
+	vim.validate("nodes", nodes, "table")
+	vim.validate("opts", opts, "table")
+	vim.validate("user_callback", user_callback, { "function" }, true)
 
 	context = node_util.wrap_context(context)
 	context.wordTrig = false

@@ -1,37 +1,6 @@
 local util = require("luasnip.util.util")
 local tbl = require("luasnip.util.table")
 
-local function get_lang(bufnr)
-	local ft = vim.api.nvim_get_option_value("ft", { buf = bufnr })
-	local lang = vim.treesitter.language.get_lang(ft) or ft
-	return lang
-end
-
----Returns the parser for a specific buffer and attaches it to the buffer
----
----If needed, this will create the parser.
----
----If no parser can be created, nil (and an error message) is returned.
----
----This is a wrapper around Neovim's `vim.treesitter.get_parser()`, to normalize
----the behavior of the old and new versions. The old version threw errors, the
----new version returns them as values. This wrapper normalizes both to the new
----version.
----@param bufnr integer|nil Buffer the parser should be tied to (default: current buffer)
----@param lang string|nil Language of this parser (default: from buffer filetype)
----@param opts table|nil Options to pass to the created language tree
----@return vim.treesitter.LanguageTree? object to use for parsing
----@return string? error message, if applicable
-local function get_parser(bufnr, lang, opts)
-	local has_parser, parser_or_err, err =
-		pcall(vim.treesitter.get_parser, bufnr, lang, opts)
-	if not has_parser then
-		return nil, tostring(parser_or_err)
-	end
-
-	return parser_or_err, err
-end
-
 -- Inspect node
 ---@param node TSNode?
 ---@return string
@@ -56,7 +25,7 @@ end
 ---@param region LuaSnip.MatchRegion
 ---@return vim.treesitter.LanguageTree, string
 local function reparse_buffer_after_removing_match(bufnr, region)
-	local lang = get_lang(bufnr)
+	local lang = vim.treesitter.language.get_lang(vim.bo[bufnr].filetype)
 
 	-- have to get entire buffer, a pattern-match may include lines behind the trigger.
 	local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
@@ -110,7 +79,7 @@ function FixBufferContext:enter()
 		{ "" }
 	)
 
-	local parser = get_parser(self.ori_bufnr)
+	local parser = vim.treesitter.get_parser(self.ori_bufnr)
 	if parser then
 		parser:parse()
 	end
@@ -137,21 +106,11 @@ function FixBufferContext:leave()
 		{ self.region.row + 1, self.region.col_range[2] }
 	)
 
-	local parser = get_parser(self.ori_bufnr)
+	local parser = vim.treesitter.get_parser(self.ori_bufnr)
 	if parser then
 		parser:parse()
 	end
 	return parser, self.ori_bufnr
-end
-
-local function capture_to_node(capture)
-	if capture.range then
-		return capture
-	else
-		-- return last capture to mimick previous behaviour.
-		-- Reconsider when there is a good usecase for other behaviour.
-		return capture[#capture]
-	end
 end
 
 -- iterate over all
@@ -188,7 +147,8 @@ local function captures_iter(captures)
 				local capture_name = query.captures[current_capture_id]
 
 				if capture_map[capture_name] then
-					return current_match, capture_to_node(capture)
+					-- a capture may match multiple nodes, use the last one.
+					return current_match, capture[#capture]
 				end
 			end
 
@@ -317,7 +277,7 @@ end
 ---@param pos { [1]: number, [2]: number }?
 ---@return TSNode?
 function TSParser:get_node_at_pos(pos)
-	pos = util.if_nil(pos, util.get_cursor_0ind())
+	pos = vim.nonnil(pos, util.get_cursor_0ind())
 	local row, col = pos[1], pos[2]
 	assert(
 		row >= 0 and col >= 0,
@@ -387,8 +347,8 @@ function TSParser:match_at(match_opts, pos)
 	-- map captures via capture-name, not id.
 	local named_captures_match = {}
 	for id, capture in pairs(best_match) do
-		-- just use first here, for now.
-		named_captures_match[query.captures[id]] = capture_to_node(capture)
+		-- just use last here, for now.
+		named_captures_match[query.captures[id]] = capture[#capture]
 	end
 	return named_captures_match, node
 end
@@ -436,7 +396,7 @@ local function find_topmost_parent(root, matcher)
 		if matcher == nil or matcher(node) then
 			current = node
 		end
-		return util.if_nil(_impl(node:parent()), current)
+		return vim.nonnil(_impl(node:parent()), current)
 	end
 
 	return _impl(root)
@@ -461,8 +421,6 @@ local function find_first_parent(root, matcher)
 end
 
 return {
-	get_lang = get_lang,
-	get_parser = get_parser,
 	reparse_buffer_after_removing_match = reparse_buffer_after_removing_match,
 	TSParser = TSParser,
 	FixBufferContext = FixBufferContext,

@@ -71,8 +71,7 @@ local function make_reparse_enter_and_leave_func(
 		end
 	else
 		return function()
-			local parser =
-				require("luasnip.extras._treesitter").get_parser(bufnr)
+			local parser = vim.treesitter.get_parser(bufnr)
 			if parser then
 				parser:parse()
 			end
@@ -275,9 +274,9 @@ end
 
 local function treesitter_postfix(context, nodes, opts)
 	opts = opts or {}
-	util.validate("context", context, { "string", "table" })
-	util.validate("nodes", nodes, { "table" })
-	util.validate("opts", opts, { "table" })
+	vim.validate("context", context, { "string", "table" })
+	vim.validate("nodes", nodes, { "table" })
+	vim.validate("opts", opts, { "table" })
 
 	context = node_util.wrap_context(context)
 	context.wordTrig = false

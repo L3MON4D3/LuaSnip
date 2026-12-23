@@ -132,12 +132,11 @@ c = {
 		end
 
 		if session.config.cut_selection_keys then
-			vim.cmd(
-				string.format(
-					[[xnoremap <silent>  %s  %s]],
-					session.config.cut_selection_keys,
-					require("luasnip.util.select").cut_keys
-				)
+			vim.keymap.set(
+				"x",
+				session.config.cut_selection_keys,
+				require("luasnip.util.select").cut_keys,
+				{ silent = true, desc = "LuaSnip: Cut and store the selection" }
 			)
 		end
 	end,

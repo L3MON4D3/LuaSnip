@@ -422,7 +422,7 @@ end
 function Node:get_buf_position(opts)
 	opts = opts or {}
 
-	if util.if_nil(opts.raw, true) then
+	if vim.nonnil(opts.raw, true) then
 		return self.mark:pos_begin_end_raw()
 	else
 		return self.mark:pos_begin_end()

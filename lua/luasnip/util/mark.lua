@@ -23,7 +23,7 @@ local function mark(pos_begin, pos_end, opts)
 			vim.tbl_extend(
 				"force",
 				opts,
-				{ end_line = pos_end[1], end_col = pos_end[2] }
+				{ end_row = pos_end[1], end_col = pos_end[2] }
 			)
 		),
 		-- store opts here, can't be queried using nvim_buf_get_extmark_by_id.
@@ -34,7 +34,7 @@ end
 local function bytecol_to_utfcol(pos)
 	local line = vim.api.nvim_buf_get_lines(0, pos[1], pos[1] + 1, false)
 	-- line[1]: get_lines returns table.
-	return { pos[1], util.str_utf32index(line[1] or "", pos[2]) }
+	return { pos[1], vim.str_utfindex(line[1] or "", "utf-32", pos[2]) }
 end
 
 function Mark:pos_begin_end()
@@ -121,7 +121,7 @@ function Mark:update(opts, pos_begin, pos_end)
 		vim.tbl_extend(
 			"force",
 			self.opts,
-			{ id = self.id, end_line = pos_end[1], end_col = pos_end[2] }
+			{ id = self.id, end_row = pos_end[1], end_col = pos_end[2] }
 		)
 	)
 end
@@ -141,7 +141,7 @@ function Mark:set_opts(opts)
 		vim.tbl_extend(
 			"force",
 			opts,
-			{ end_line = pos_end[1], end_col = pos_end[2] }
+			{ end_row = pos_end[1], end_col = pos_end[2] }
 		)
 	)
 end

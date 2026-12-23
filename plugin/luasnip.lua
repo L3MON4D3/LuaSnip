@@ -62,9 +62,8 @@ vim.api.nvim_create_user_command("LuaSnipUnlinkCurrent", function()
 	require("luasnip").unlink_current()
 end, { force = true })
 
---stylua: ignore
 vim.api.nvim_create_user_command("LuaSnipListAvailable", function()
-	(require("luasnip.util.vimversion").ge(0,9,0) and vim.print or vim.pretty_print)(require("luasnip").available())
+	vim.print(require("luasnip").available())
 end, { force = true })
 
 require("luasnip.config")._setup()

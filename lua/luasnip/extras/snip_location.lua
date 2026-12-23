@@ -2,25 +2,18 @@ local Source = require("luasnip.session.snippet_collection.source")
 local util = require("luasnip.util.util")
 local session = require("luasnip.session")
 
--- stylua: ignore
-local tsquery_parse =
-	(vim.treesitter.query and vim.treesitter.query.parse)
-	and vim.treesitter.query.parse
-	or vim.treesitter.parse_query
-
 local M = {}
 
 -- return: 4-tuple, {start_line, start_col, end_line, end_col}, range of
 -- function-call.
 local function lua_find_function_call_node_at(bufnr, line)
-	local parser, err =
-		require("luasnip.extras._treesitter").get_parser(bufnr, "lua")
+	local parser, err = vim.treesitter.get_parser(bufnr, "lua")
 	if not parser then
 		error("Error while getting parser: " .. err)
 	end
 
 	local root = parser:parse()[1]:root()
-	local query = tsquery_parse("lua", [[(function_call) @f_call]])
+	local query = vim.treesitter.query.parse("lua", [[(function_call) @f_call]])
 	for _, node, _ in query:iter_captures(root, bufnr, line, line + 300) do
 		if node:range() == line then
 			return { node:range() }
@@ -60,8 +53,7 @@ local function range_highlight(line_start, line_end, hl_duration_ms)
 end
 
 local function json_find_snippet_definition(bufnr, filetype, snippet_name)
-	local parser, err =
-		require("luasnip.extras._treesitter").get_parser(bufnr, filetype)
+	local parser, err = vim.treesitter.get_parser(bufnr, filetype)
 	if not parser then
 		error("Error while getting parser: " .. err)
 	end
@@ -69,7 +61,8 @@ local function json_find_snippet_definition(bufnr, filetype, snippet_name)
 	local root = parser:parse()[1]:root()
 	-- don't want to pass through whether this file is json or jsonc, just use
 	-- parser-language.
-	local query = tsquery_parse(parser:lang(), [[(pair key: (string) @key)]])
+	local query =
+		vim.treesitter.query.parse(parser:lang(), [[(pair key: (string) @key)]])
 	for _, key_node, _ in query:iter_captures(root, bufnr) do
 		local pair_node = key_node:parent()
 		-- only consider keys of the top-level object.

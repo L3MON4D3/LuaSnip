@@ -1,5 +1,5 @@
 local Path = require("luasnip.util.path")
-local uv = vim.uv or vim.loop
+local uv = vim.uv
 local util = require("luasnip.util.util")
 local log_tree = require("luasnip.util.log").new("tree-watcher")
 local log_path = require("luasnip.util.log").new("path-watcher")
@@ -49,9 +49,9 @@ local callback_mt = {
 
 local function get_opts(opts)
 	opts = opts or {}
-	local lazy = util.if_nil(opts.lazy, false)
+	local lazy = vim.nonnil(opts.lazy, false)
 	local fs_event_providers =
-		util.if_nil(opts.fs_event_providers, { autocmd = true, libuv = false })
+		vim.nonnil(opts.fs_event_providers, { autocmd = true, libuv = false })
 
 	return lazy, fs_event_providers
 end
@@ -180,7 +180,7 @@ function TreeWatcher:fs_event_callback(err, relpath, events)
 		-- abort if we should not send notifications anymore.
 		return
 	end
-	vim.schedule_wrap(function()
+	vim.schedule(function()
 		log_tree.debug(
 			"raw: self.root: %s; err: %s; relpath: %s; change: %s; rename: %s",
 			self.root,
@@ -230,7 +230,7 @@ function TreeWatcher:fs_event_callback(err, relpath, events)
 		elseif events.change then
 			self:change_child(relpath, full_path)
 		end
-	end)()
+	end)
 end
 
 -- May not recognize child correctly if there are symlinks on the path from the
@@ -582,7 +582,7 @@ function PathWatcher:fs_event_callback(err, relpath, events)
 		return
 	end
 
-	vim.schedule_wrap(function()
+	vim.schedule(function()
 		log_path.debug(
 			"raw: path: %s; err: %s; relpath: %s; change: %s; rename: %s",
 			self.path,
@@ -601,7 +601,7 @@ function PathWatcher:fs_event_callback(err, relpath, events)
 		elseif events.change then
 			self:change()
 		end
-	end)()
+	end)
 end
 
 function PathWatcher:BufWritePost_callback(realpath)

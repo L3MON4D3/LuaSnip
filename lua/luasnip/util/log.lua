@@ -9,7 +9,7 @@ vim.fn.mkdir(logpath, "p", tonumber("700", 8))
 local log_location = logpath .. "/luasnip.log"
 local log_old_location = logpath .. "/luasnip.log.old"
 
-local luasnip_log_fd = vim.loop.fs_open(
+local luasnip_log_fd = vim.uv.fs_open(
 	log_location,
 	-- only append.
 	"a",
@@ -19,7 +19,7 @@ local luasnip_log_fd = vim.loop.fs_open(
 
 local function log_line_append(msg)
 	msg = msg:gsub("\n", "\n      | ")
-	vim.loop.fs_write(luasnip_log_fd, msg .. "\n")
+	vim.uv.fs_write(luasnip_log_fd, msg .. "\n")
 end
 
 if not luasnip_log_fd then
@@ -33,12 +33,12 @@ if not luasnip_log_fd then
 	log_line_append = util.nop
 else
 	-- if log_fd found, check if log should be rotated.
-	local logsize = vim.loop.fs_fstat(luasnip_log_fd).size
+	local logsize = vim.uv.fs_fstat(luasnip_log_fd).size
 	if logsize > 10 * 2 ^ 20 then
 		-- logsize > 10MiB:
 		-- move log -> old log, start new log.
-		vim.loop.fs_rename(log_location, log_old_location)
-		luasnip_log_fd = vim.loop.fs_open(
+		vim.uv.fs_rename(log_location, log_old_location)
+		luasnip_log_fd = vim.uv.fs_open(
 			log_location,
 			-- only append.
 			"a",

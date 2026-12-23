@@ -1,6 +1,6 @@
 local Path = {}
 
-local uv = vim.loop
+local uv = vim.uv
 
 local sep = (function()
 	if jit then

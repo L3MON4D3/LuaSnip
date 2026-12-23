@@ -1,5 +1,4 @@
 local session = require("luasnip.session")
-local vimversion = require("luasnip.util.vimversion")
 
 local function get_cursor_0ind()
 	local c = vim.api.nvim_win_get_cursor(0)
@@ -118,15 +117,6 @@ local function move_to_mark(id)
 		{ details = false }
 	)
 	set_cursor_0ind(new_cur_pos)
-end
-
-local function str_utf32index(s, index)
-	if vim.fn.has("nvim-0.11") == 1 then
-		return vim.str_utfindex(s, "utf-32", index)
-	else
-		local utf32_index, _ = vim.str_utfindex(s, index)
-		return utf32_index
-	end
 end
 
 local function multiline_equal(t1, t2)
@@ -272,16 +262,8 @@ local function redirect_filetypes(fts)
 	return snippet_fts
 end
 
-local function validate(name, value, validator, optional)
-	if vimversion.ge(0, 11, 0) then
-		return vim.validate(name, value, validator, optional)
-	else
-		return vim.validate({ name = { value, validator, optional } })
-	end
-end
-
 local function deduplicate(list)
-	validate("list", list, "table")
+	vim.validate("list", list, "table")
 	local ret = {}
 	local contains = {}
 	for _, v in ipairs(list) do
@@ -494,8 +476,6 @@ return {
 	find_outer_snippet = find_outer_snippet,
 	redirect_filetypes = redirect_filetypes,
 	get_snippet_filetypes = get_snippet_filetypes,
-	json_decode = vim.json.decode,
-	json_encode = vim.json.encode,
 	pos_sub = pos_sub,
 	pos_add = pos_add,
 	deduplicate = deduplicate,
@@ -509,12 +489,9 @@ return {
 	indx_of = indx_of,
 	ternary = ternary,
 	pos_cmp = pos_cmp,
-	validate = validate,
-	str_utf32index = str_utf32index,
 	default_tbl_get = default_tbl_get,
 	pos_offset = pos_offset,
 	pos_from_offset = pos_from_offset,
 	shallow_copy = shallow_copy,
 	copy3 = copy3,
-	if_nil = vim.nonnil or vim.F.if_nil, --todo(clason): remove when dropping Nvim 0.12 support
 }

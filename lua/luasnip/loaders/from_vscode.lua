@@ -25,7 +25,7 @@ local sp = require("luasnip.util.extend_decorator").apply(
 )
 
 local json_decoders = {
-	json = util.json_decode,
+	json = vim.json.decode,
 	jsonc = require("luasnip.util.jsonc").decode,
 	["code-snippets"] = require("luasnip.util.jsonc").decode,
 }
@@ -598,10 +598,10 @@ end
 function M.load_standalone(opts)
 	opts = opts or {}
 
-	local lazy = util.if_nil(opts.lazy, false)
+	local lazy = vim.nonnil(opts.lazy, false)
 	local add_opts = loader_util.make_add_opts(opts)
 	local fs_event_providers =
-		util.if_nil(opts.fs_event_providers, { autocmd = true, libuv = false })
+		vim.nonnil(opts.fs_event_providers, { autocmd = true, libuv = false })
 
 	local path
 	if not lazy then

@@ -1,4 +1,4 @@
-local uv = vim.uv or vim.loop
+local uv = vim.uv
 local duplicate = require("luasnip.nodes.duplicate")
 
 --- Stores modified time for a file.
