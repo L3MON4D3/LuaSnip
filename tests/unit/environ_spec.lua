@@ -129,6 +129,27 @@ describe("luasnip.util.environ", function()
 		end)
 	end
 
+	it("workspace-variables use lsp-workspace, or path of the file", function()
+		local ws_vars = [[
+			local env = require("luasnip.util.environ"):new({
+				pos = { 0, 0 }, captures = {}, trigger = ""
+			})
+			return { env.WORKSPACE_FOLDER, env.WORKSPACE_NAME, env.RELATIVE_FILEPATH }
+		]]
+		exec("file /some/project/dir/file.txt")
+		assert.eq({ "/some/project/dir", "dir", "file.txt" }, exec_lua(ws_vars))
+		exec_lua([[
+			vim.lsp.buf.list_workspace_folders = function()
+				-- first is only a prefix of the name, not a parent.
+				return { "/some/pro", "/some/project" }
+			end
+		]])
+		assert.eq(
+			{ "/some/project", "project", "dir/file.txt" },
+			exec_lua(ws_vars)
+		)
+	end)
+
 	it("knows which builtin variables are multiline", function()
 		assert.eq(
 			{ true, true, true, true, false, false },

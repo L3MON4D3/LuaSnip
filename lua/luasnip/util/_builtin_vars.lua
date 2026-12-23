@@ -28,25 +28,18 @@ function lazy_vars.CLIPBOARD() -- The contents of your clipboard
 	return vim.fn.getreg('"', 1, true)
 end
 
+--- Split path of the current buffer into workspace and path relative to it.
 local function buf_to_ws_part()
-	local LSP_WORSKPACE_PARTS = "LSP_WORSKPACE_PARTS"
-	local ok, ws_parts = pcall(vim.api.nvim_buf_get_var, 0, LSP_WORSKPACE_PARTS)
-	if not ok then
-		local file_path = vim.fn.expand("%:p")
+	local file_path = vim.fn.expand("%:p")
 
-		for _, ws in pairs(vim.lsp.buf.list_workspace_folders()) do
-			if file_path:find(ws, 1, true) == 1 then
-				ws_parts = { ws, file_path:sub(#ws + 2, -1) }
-				break
-			end
+	for _, ws in pairs(vim.lsp.buf.list_workspace_folders()) do
+		local rel_path = vim.fs.relpath(ws, file_path)
+		if rel_path then
+			return { ws, rel_path }
 		end
-		-- If it can't be extracted from lsp, then we use the file path
-		if not ok and not ws_parts then
-			ws_parts = { vim.fn.expand("%:p:h"), vim.fn.expand("%:p:t") }
-		end
-		vim.api.nvim_buf_set_var(0, LSP_WORSKPACE_PARTS, ws_parts)
 	end
-	return ws_parts
+	-- If it can't be extracted from lsp, then we use the file path
+	return { vim.fn.expand("%:p:h"), vim.fn.expand("%:p:t") }
 end
 
 function lazy_vars.RELATIVE_FILEPATH() -- The relative (to the opened workspace or folder) file path of the current document
@@ -58,7 +51,7 @@ function lazy_vars.WORKSPACE_FOLDER() -- The path of the opened workspace or fol
 end
 
 function lazy_vars.WORKSPACE_NAME() -- The name of the opened workspace or folder
-	local parts = vim.split(buf_to_ws_part()[1] or "", "[\\/]")
+	local parts = vim.split(buf_to_ws_part()[1], "[\\/]")
 	return parts[#parts]
 end
 
