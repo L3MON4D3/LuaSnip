@@ -133,3 +133,31 @@ describe("luasnip.util.Path.parent", function()
 		assert_parents("/", examples)
 	end)
 end)
+
+describe("luasnip.util.Path.normalize_nonexisting", function()
+	before_each(function()
+		ls_helpers.clear()
+		ls_helpers.session_setup_luasnip()
+	end)
+
+	for path, expected in pairs({
+		["foo/bar"] = "/some/dir/foo/bar",
+		["./foo"] = "/some/dir/foo",
+		["../foo"] = "/some/foo",
+		["foo./bar"] = "/some/dir/foo./bar",
+		["/foo//bar/"] = "/foo/bar",
+		["/foo/./bar/../baz"] = "/foo/baz",
+		["$HOME/foo"] = "/some/dir/$HOME/foo",
+	}) do
+		it(path, function()
+			assert.eq(
+				expected,
+				exec_lua(
+					'return require("luasnip.util.path").normalize_nonexisting(...)',
+					path,
+					"/some/dir"
+				)
+			)
+		end)
+	end
+end)

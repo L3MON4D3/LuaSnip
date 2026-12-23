@@ -14,10 +14,6 @@ local sep = (function()
 	return package.config:sub(1, 1)
 end)()
 
-local root_pattern = (function()
-	return uv.os_uname().sysname:find("Windows") and "%w%:" or "%/"
-end)()
-
 function Path.join(...)
 	return table.concat({ ... }, sep)
 end
@@ -81,22 +77,14 @@ end
 
 -- do our best at normalizing a non-existing path.
 function Path.normalize_nonexisting(filepath, cwd)
-	cwd = cwd or vim.fn.getcwd()
+	-- plain: ~ and environment-variables are not expanded here.
+	local normalized = vim.fs.normalize(
+		vim.fs.abspath(filepath, { cwd = cwd, plain = true }),
+		{ plain = true }
+	)
 
-	local normalized = filepath
-		-- replace multiple slashes by one.
-		:gsub(sep .. sep .. "+", sep)
-		-- remove trailing slash.
-		:gsub(sep .. "$", "")
-		-- remove ./ from path.
-		:gsub("%." .. sep, "")
-
-	-- if not yet absolute, prepend path to current directory.
-	if not normalized:match("^" .. root_pattern .. "") then
-		normalized = Path.join(cwd, normalized)
-	end
-
-	return normalized
+	-- vim.fs always uses "/", but the paths returned by fs_realpath don't.
+	return (normalized:gsub("/", sep))
 end
 
 function Path.expand_nonexisting(filepath, cwd)
