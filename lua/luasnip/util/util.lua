@@ -1,5 +1,4 @@
 local session = require("luasnip.session")
-local vimversion = require("luasnip.util.vimversion")
 
 local function get_cursor_0ind()
 	local c = vim.api.nvim_win_get_cursor(0)
@@ -23,23 +22,6 @@ end
 -- returns current line with text up-to and excluding the cursor.
 local function get_current_line_to_cursor()
 	return line_chars_before(get_cursor_0ind())
-end
-
--- delete n chars before cursor, MOVES CURSOR
-local function remove_n_before_cur(n)
-	local cur = get_cursor_0ind()
-	vim.api.nvim_buf_set_text(0, cur[1], cur[2] - n, cur[1], cur[2], { "" })
-	cur[2] = cur[2] - n
-	set_cursor_0ind(cur)
-end
-
--- in-place modifies the table.
-local function dedent(text, indentstring)
-	-- 2 because 1 shouldn't contain indent.
-	for i = 2, #text do
-		text[i] = text[i]:gsub("^" .. indentstring, "")
-	end
-	return text
 end
 
 -- in-place insert indenstrig before each line.
@@ -78,16 +60,10 @@ local function expand_tabs(text, tabwidth, parent_indent_displaycolumns)
 			-- if no tab found, sub till end (ie. -1).
 			new_line = new_line .. line:sub(start_indx, (tab_indx or 0) - 1)
 			if tab_indx then
-				-- #new_line is index of this tab in new_line.
+				local tab_column = parent_indent_displaycolumns
+					+ vim.api.nvim_strwidth(new_line)
 				new_line = new_line
-					.. string.rep(
-						" ",
-						tabwidth
-							- (
-								(parent_indent_displaycolumns + #new_line)
-								% tabwidth
-							)
-					)
+					.. (" "):rep(tabwidth - tab_column % tabwidth)
 			else
 				-- reached end of string.
 				break
@@ -97,46 +73,6 @@ local function expand_tabs(text, tabwidth, parent_indent_displaycolumns)
 		text[i] = new_line
 	end
 	return text
-end
-
-local function tab_width()
-	return vim.bo.shiftwidth ~= 0 and vim.bo.shiftwidth or vim.bo.tabstop
-end
-
-local function mark_pos_equal(m1, m2)
-	local p1 = vim.api.nvim_buf_get_extmark_by_id(0, session.ns_id, m1, {})
-	local p2 = vim.api.nvim_buf_get_extmark_by_id(0, session.ns_id, m2, {})
-	return p1[1] == p2[1] and p1[2] == p2[2]
-end
-
-local function move_to_mark(id)
-	local new_cur_pos
-	new_cur_pos = vim.api.nvim_buf_get_extmark_by_id(
-		0,
-		session.ns_id,
-		id,
-		{ details = false }
-	)
-	set_cursor_0ind(new_cur_pos)
-end
-
-local function str_utf32index(s, index)
-	if vim.fn.has("nvim-0.11") == 1 then
-		return vim.str_utfindex(s, "utf-32", index)
-	else
-		local utf32_index, _ = vim.str_utfindex(s, index)
-		return utf32_index
-	end
-end
-
-local function multiline_equal(t1, t2)
-	for i, line in ipairs(t1) do
-		if line ~= t2[i] then
-			return false
-		end
-	end
-
-	return #t1 == #t2
 end
 
 local function word_under_cursor(cur, line)
@@ -255,13 +191,6 @@ local function to_line_table(table_or_string)
 	return line_table
 end
 
-local function find_outer_snippet(node)
-	while node.parent do
-		node = node.parent
-	end
-	return node
-end
-
 local function redirect_filetypes(fts)
 	local snippet_fts = {}
 
@@ -270,27 +199,6 @@ local function redirect_filetypes(fts)
 	end
 
 	return snippet_fts
-end
-
-local function validate(name, value, validator, optional)
-	if vimversion.ge(0, 11, 0) then
-		return vim.validate(name, value, validator, optional)
-	else
-		return vim.validate({ name = { value, validator, optional } })
-	end
-end
-
-local function deduplicate(list)
-	validate("list", list, "table")
-	local ret = {}
-	local contains = {}
-	for _, v in ipairs(list) do
-		if not contains[v] then
-			table.insert(ret, v)
-			contains[v] = true
-		end
-	end
-	return ret
 end
 
 ---Returns the list of filetypes that are considered for the current buffer, in
@@ -302,48 +210,7 @@ local function get_snippet_filetypes()
 	-- add all last.
 	table.insert(fts, "all")
 
-	return deduplicate(redirect_filetypes(fts))
-end
-
-local function pos_add(p1, p2)
-	return { p1[1] + p2[1], p1[2] + p2[2] }
-end
-local function pos_sub(p1, p2)
-	return { p1[1] - p2[1], p1[2] - p2[2] }
-end
-
-local function pop_front(list)
-	local front = list[1]
-	for i = 2, #list do
-		list[i - 1] = list[i]
-	end
-	list[#list] = nil
-	return front
-end
-
-local function sorted_keys(t)
-	local s = {}
-	local i = 1
-	for k, _ in pairs(t) do
-		s[i] = k
-		i = i + 1
-	end
-	table.sort(s)
-	return s
-end
-
--- from https://www.lua.org/pil/19.3.html
-local function key_sorted_pairs(t)
-	local sorted = sorted_keys(t)
-	local i = 0
-	return function()
-		i = i + 1
-		if sorted[i] == nil then
-			return nil
-		else
-			return sorted[i], t[sorted[i]], i
-		end
-	end
+	return vim.list.unique(redirect_filetypes(fts))
 end
 
 local function id(a)
@@ -368,23 +235,6 @@ end
 
 local function nop() end
 
-local function indx_of(t, v)
-	for i, value in ipairs(t) do
-		if v == value then
-			return i
-		end
-	end
-	return nil
-end
-
-local function ternary(cond, if_val, else_val)
-	if cond == true then
-		return if_val
-	else
-		return else_val
-	end
-end
-
 -- just compare two integers.
 local function cmp(i1, i2)
 	-- lets hope this ends up as one cmp.
@@ -403,14 +253,12 @@ local function pos_cmp(pos1, pos2)
 	return 2 * cmp(pos1[1], pos2[1]) + cmp(pos1[2], pos2[2])
 end
 
-local function default_tbl_get(default, t, ...)
-	if t ~= nil then
-		local tbl_val = vim.tbl_get(t, ...)
-		if tbl_val ~= nil then
-			return tbl_val
-		end
-	end
-	return default
+-- pos_add and pos_sub are not used in here, but by recipes in the wiki.
+local function pos_add(p1, p2)
+	return { p1[1] + p2[1], p1[2] + p2[2] }
+end
+local function pos_sub(p1, p2)
+	return { p1[1] - p2[1], p1[2] - p2[2] }
 end
 
 -- compute offset of `pos` into multiline string starting at `base_pos`.
@@ -470,51 +318,47 @@ local function copy3(obj, seen)
 	return setmetatable(res, getmetatable(obj))
 end
 
+local jsregexp
+--- Get the function for compiling ecma-regexes, or `false` if jsregexp is not
+--- available.
+--- The library is only loaded once it is needed. The result has to be stored
+--- here since `require` does not remember modules that return `false`.
+--- @return function|false
+local function get_jsregexp()
+	if jsregexp == nil then
+		jsregexp = require("luasnip.util.jsregexp")
+	end
+	return jsregexp
+end
+
 return {
 	get_cursor_0ind = get_cursor_0ind,
 	set_cursor_0ind = set_cursor_0ind,
-	move_to_mark = move_to_mark,
-	remove_n_before_cur = remove_n_before_cur,
 	get_current_line_to_cursor = get_current_line_to_cursor,
 	line_chars_before = line_chars_before,
-	mark_pos_equal = mark_pos_equal,
-	multiline_equal = multiline_equal,
 	word_under_cursor = word_under_cursor,
 	put = put,
 	to_string_table = to_string_table,
 	wrap_nodes = wrap_nodes,
 	pos_equal = pos_equal,
-	dedent = dedent,
 	indent = indent,
 	expand_tabs = expand_tabs,
-	tab_width = tab_width,
 	buffer_comment_chars = buffer_comment_chars,
 	string_wrap = string_wrap,
 	to_line_table = to_line_table,
-	find_outer_snippet = find_outer_snippet,
 	redirect_filetypes = redirect_filetypes,
 	get_snippet_filetypes = get_snippet_filetypes,
-	json_decode = vim.json.decode,
-	json_encode = vim.json.encode,
-	pos_sub = pos_sub,
-	pos_add = pos_add,
-	deduplicate = deduplicate,
-	pop_front = pop_front,
-	key_sorted_pairs = key_sorted_pairs,
 	id = id,
 	no = no,
 	yes = yes,
 	reverse_lookup = reverse_lookup,
 	nop = nop,
-	indx_of = indx_of,
-	ternary = ternary,
 	pos_cmp = pos_cmp,
-	validate = validate,
-	str_utf32index = str_utf32index,
-	default_tbl_get = default_tbl_get,
+	pos_add = pos_add,
+	pos_sub = pos_sub,
 	pos_offset = pos_offset,
 	pos_from_offset = pos_from_offset,
 	shallow_copy = shallow_copy,
 	copy3 = copy3,
-	if_nil = vim.nonnil or vim.F.if_nil, --todo(clason): remove when dropping Nvim 0.12 support
+	get_jsregexp = get_jsregexp,
 }

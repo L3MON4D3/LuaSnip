@@ -7,7 +7,6 @@ local tNode = require("luasnip.nodes.textNode").textNode
 local extend_decorator = require("luasnip.util.extend_decorator")
 local key_indexer = require("luasnip.nodes.key_indexer")
 local opt_args = require("luasnip.nodes.optional_arg")
-local snippet_string = require("luasnip.nodes.util.snippet_string")
 
 local function F(fn, args, opts)
 	opts = opts or {}
@@ -53,7 +52,7 @@ function FunctionNode:update()
 	local text =
 		util.to_string_table(self.fn(args, self.parent, unpack(self.user_args)))
 	if vim.bo.expandtab then
-		util.expand_tabs(text, util.tab_width(), #self.parent.indentstr)
+		util.expand_tabs(text, vim.fn.shiftwidth(), #self.parent.indentstr)
 	end
 
 	-- don't expand tabs in parent.indentstr, use it as-is.

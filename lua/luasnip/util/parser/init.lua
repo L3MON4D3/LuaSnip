@@ -1,7 +1,7 @@
 local sNode = require("luasnip.nodes.snippet")
 local node_util = require("luasnip.nodes.util")
 local ast_parser = require("luasnip.util.parser.ast_parser")
-local parse = require("luasnip.util.parser.neovim_parser").parse
+local parse = require("luasnip.util.parser.grammar").parse
 local Ast = require("luasnip.util.parser.neovim_ast")
 local Str = require("luasnip.util.str")
 local functions = require("luasnip.util.functions")
@@ -26,12 +26,8 @@ local M = {}
 ---`context`.
 function M.parse_snippet(context, body, opts)
 	opts = opts or {}
-	if opts.dedent == nil then
-		opts.dedent = true
-	end
-	if opts.trim_empty == nil then
-		opts.trim_empty = true
-	end
+	opts.dedent = vim.nonnil(opts.dedent, true)
+	opts.trim_empty = vim.nonnil(opts.trim_empty, true)
 
 	body = Str.sanitize(body)
 

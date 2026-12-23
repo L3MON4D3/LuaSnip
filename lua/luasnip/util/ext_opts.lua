@@ -36,31 +36,29 @@ local function clear_invalid(opts)
 end
 
 local function _complete_ext_opts(ext_opts)
-	if not ext_opts then
-		ext_opts = {}
-	end
+	ext_opts = ext_opts or {}
 	ext_opts.snippet_passive = ext_opts.snippet_passive or {}
 	ext_opts.passive = vim.tbl_extend(
 		"keep",
 		ext_opts.passive or shared_empty_table,
-		ext_opts.snippet_passive or shared_empty_table
+		ext_opts.snippet_passive
 	)
 	-- both unvisited and visited inherit from passive.
 	ext_opts.unvisited = vim.tbl_extend(
 		"keep",
 		ext_opts.unvisited or shared_empty_table,
-		ext_opts.passive or shared_empty_table
+		ext_opts.passive
 	)
 	ext_opts.visited = vim.tbl_extend(
 		"keep",
 		ext_opts.visited or shared_empty_table,
-		ext_opts.passive or shared_empty_table
+		ext_opts.passive
 	)
 	-- active inherits from visited.
 	ext_opts.active = vim.tbl_extend(
 		"keep",
 		ext_opts.active or shared_empty_table,
-		ext_opts.visited or shared_empty_table
+		ext_opts.visited
 	)
 
 	for _, state in ipairs(states) do
@@ -137,17 +135,6 @@ local function set_abs_prio(opts, new_base_prio)
 	return opts
 end
 
-local function child_set_abs_prio(opts, new_base_prio)
-	-- undo previous increase.
-	-- base_prio is initialized with 0.
-	local prio_offset = new_base_prio - opts.base_prio
-	opts.base_prio = new_base_prio
-	for _, node_type in ipairs(types.node_types) do
-		increase_prio(opts[node_type], prio_offset)
-	end
-	return opts
-end
-
 return {
 	clear_invalid = clear_invalid,
 	complete = complete,
@@ -155,5 +142,4 @@ return {
 	extend = extend,
 	child_extend = child_extend,
 	set_abs_prio = set_abs_prio,
-	child_set_abs_prio = child_set_abs_prio,
 }

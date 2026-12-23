@@ -24,6 +24,25 @@ describe("add_snippets", function()
 		screen:detach()
 	end)
 
+	it("only sends a notification if refresh_notify is not false.", function()
+		assert.eq(
+			{ "default", "enabled" },
+			exec_lua([[
+				local notified = {}
+				vim.api.nvim_create_autocmd("User", {
+					pattern = "LuasnipSnippetsAdded",
+					callback = function()
+						table.insert(notified, ls.session.latest_load_ft)
+					end
+				})
+				ls.add_snippets("default", { s("a", { t"a" }) })
+				ls.add_snippets("enabled", { s("a", { t"a" }) }, { refresh_notify = true })
+				ls.add_snippets("disabled", { s("a", { t"a" }) }, { refresh_notify = false })
+				return notified
+			]])
+		)
+	end)
+
 	it("overrides previously loaded snippets with the same key", function()
 		exec_lua([[
 			ls.add_snippets("all", {

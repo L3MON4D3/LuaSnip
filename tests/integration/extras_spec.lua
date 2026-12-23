@@ -139,7 +139,7 @@ describe("Extra-nodes:", function()
 		exec_lua("ls.snip_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-			^b{3:est}bost                                          |
+			{3:^best}bost                                          |
 			{0:~                                                 }|
 			{0:~                                                 }|
 			{0:~                                                 }|
@@ -200,7 +200,7 @@ describe("Extra-nodes:", function()
 			exec_lua("ls.snip_expand(" .. snip .. ")")
 			screen:expect({
 				grid = [[
-			^a{3:aa}aaa                                            |
+			{3:^aaa}aaa                                            |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})
@@ -230,7 +230,7 @@ describe("Extra-nodes:", function()
 			exec_lua("ls.snip_expand(" .. snip .. ")")
 			screen:expect({
 				grid = [[
-			^1{3:2}2                                               |
+			{3:^12}2                                               |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})
@@ -262,7 +262,7 @@ describe("Extra-nodes:", function()
 			exec_lua("ls.snip_expand(" .. snip .. ")")
 			screen:expect({
 				grid = [[
-			^1{3:324}04                                            |
+			{3:^1324}04                                            |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})

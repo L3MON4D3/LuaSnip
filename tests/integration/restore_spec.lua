@@ -4,6 +4,25 @@ local Screen = require("test.functional.ui.screen")
 local assert = ls_helpers.assert
 
 describe("RestoreNode", function()
+	it("expands tabs in its nodes.", function()
+		ls_helpers.clear()
+		ls_helpers.session_setup_luasnip()
+		exec_lua([[
+			vim.bo.expandtab = true
+			vim.bo.shiftwidth = 4
+		]])
+		feed("i    ")
+		assert.eq(
+			{ "    a   b" },
+			exec_lua([[
+				ls.snip_expand(s("trig", { r(1, "key", { t"a\tb" }) }))
+				return vim.api.nvim_buf_get_lines(0, 0, -1, false)
+			]])
+		)
+	end)
+end)
+
+describe("RestoreNode", function()
 	local screen
 
 	before_each(function()
@@ -50,7 +69,7 @@ describe("RestoreNode", function()
 
 		screen:expect({
 			grid = [[
-			^a{3:aaa}                                              |
+			{3:^aaaa}                                              |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -66,7 +85,7 @@ describe("RestoreNode", function()
 		exec_lua("ls.change_choice(1)")
 		screen:expect({
 			grid = [[
-			"^b{3:bbb}"                                            |
+			"{3:^bbbb}"                                            |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -75,7 +94,7 @@ describe("RestoreNode", function()
 		exec_lua("ls.change_choice(1)")
 		screen:expect({
 			grid = [[
-			'^c{3:ccc}'                                            |
+			'{3:^cccc}'                                            |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -84,7 +103,7 @@ describe("RestoreNode", function()
 		exec_lua("ls.change_choice(1)")
 		screen:expect({
 			grid = [[
-			^c{3:ccc}                                              |
+			{3:^cccc}                                              |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -114,7 +133,7 @@ describe("RestoreNode", function()
 
 		screen:expect({
 			grid = [[
-			^a -> a aaaa                                       |
+			{3:^a} -> a aaaa                                       |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -135,7 +154,7 @@ describe("RestoreNode", function()
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			c -> c ^b{3:bbb}                                       |
+			c -> c {3:^bbbb}                                       |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -212,7 +231,7 @@ describe("RestoreNode", function()
 
 		screen:expect({
 			grid = [[
-			aaa: ^b{3:bb}                                          |
+			aaa: {3:^bbb}                                          |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -222,7 +241,7 @@ describe("RestoreNode", function()
 		exec_lua("ls.change_choice(1)")
 		screen:expect({
 			grid = [[
-			^c{3:cc}                                               |
+			{3:^ccc}                                               |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -231,7 +250,7 @@ describe("RestoreNode", function()
 		exec_lua("ls.change_choice(1)")
 		screen:expect({
 			grid = [[
-			aaa: ^c{3:cc}                                          |
+			aaa: {3:^ccc}                                          |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -260,7 +279,7 @@ describe("RestoreNode", function()
 
 		screen:expect({
 			grid = [[
-			^a{3:aa}aaa                                            |
+			{3:^aaa}aaa                                            |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -278,7 +297,7 @@ describe("RestoreNode", function()
 		exec_lua("ls.change_choice(1)")
 		screen:expect({
 			grid = [[
-			a^b{3:bb}bbba                                          |
+			a{3:^bbb}bbba                                          |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -330,7 +349,7 @@ describe("RestoreNode", function()
 
 		screen:expect({
 			grid = [[
-			^a{3:aa}aaa                                            |
+			{3:^aaa}aaa                                            |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -349,7 +368,7 @@ describe("RestoreNode", function()
 		exec_lua("ls.change_choice(1)")
 		screen:expect({
 			grid = [[
-			a^c{3:cc}ccca                                          |
+			a{3:^ccc}ccca                                          |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -412,7 +431,7 @@ describe("RestoreNode", function()
 		exec_lua("ls.jump(1) ls.jump(1)")
 		screen:expect({
 			grid = [[
-    qwer . (^i) .qwer                                  |
+    qwer . ({3:^i}) .qwer                                  |
     {0:~                                                 }|
     {2:-- SELECT --}                                      |
   ]],
@@ -452,7 +471,7 @@ describe("RestoreNode", function()
 		exec_lua("ls.jump(1) ls.jump(1)")
 		screen:expect({
 			grid = [[
-    qwer . (^i) .qwer                                  |
+    qwer . ({3:^i}) .qwer                                  |
     {0:~                                                 }|
     {2:-- SELECT --}                                      |
   ]],
@@ -508,7 +527,7 @@ describe("RestoreNode", function()
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-    qwer ^({3:i)(i)(i (i(i(i))) i)}qwer                    |
+    qwer {3:^(i)(i)(i (i(i(i))) i)}qwer                    |
     {0:~                                                 }|
     {2:-- SELECT --}                                      |
   ]],
@@ -516,7 +535,7 @@ describe("RestoreNode", function()
 		exec_lua("ls.jump(1) ls.jump(1) ls.jump(1)")
 		screen:expect({
 			grid = [[
-    qwer (i)(^i)(i (i(i(i))) i)qwer                    |
+    qwer (i)({3:^i})(i (i(i(i))) i)qwer                    |
     {0:~                                                 }|
     {2:-- SELECT --}                                      |
   ]],
@@ -524,7 +543,7 @@ describe("RestoreNode", function()
 		exec_lua("ls.jump(1) ls.jump(1) ls.jump(1)")
 		screen:expect({
 			grid = [[
-    qwer (i)(i)(i (^i{3:(i(i))}) i)qwer                    |
+    qwer (i)(i)(i ({3:^i(i(i))}) i)qwer                    |
     {0:~                                                 }|
     {2:-- SELECT --}                                      |
   ]],
@@ -540,10 +559,36 @@ describe("RestoreNode", function()
 		exec_lua("ls.jump(1) ls.jump(1) ls.jump(1) ls.jump(1)")
 		screen:expect({
 			grid = [[
-    qwer (i)(i)(i (i(i(i))) i)^q{3:wer}                    |
+    qwer (i)(i)(i (i(i(i))) i){3:^qwer}                    |
     {0:~                                                 }|
     {2:-- SELECT --}                                      |
   ]],
 		})
 	end)
+
+	it(
+		"get_current_choices works before the restoreNode is visited.",
+		function()
+			exec_lua([[
+			ls.snip_expand(s("trig", {
+				c(1, {
+					t"a",
+					r(nil, "direct", i(1, "b")),
+					{ t"c", r(1, "in_table", {
+						i(1, "d"),
+						f(function(args) return args[1] end, {1})
+					}) },
+				}),
+			}))
+		]])
+			local choices = { "a", "${${1:b}}", "${c${${1:d}}}" }
+			assert.eq(choices, exec_lua("return ls.get_current_choices()"))
+
+			-- the restoreNodes still work.
+			exec_lua("ls.change_choice(2)")
+			feed("e")
+			exec_lua("ls.change_choice(1) ls.change_choice(-1)")
+			assert.eq("cee", exec_lua("return vim.api.nvim_get_current_line()"))
+		end
+	)
 end)

@@ -1,43 +1,40 @@
-local helpers_ok, helpers = pcall(require, "test.functional.testutil")
-if not helpers_ok then
-	helpers_ok, helpers = pcall(require, "test.functional.helpers")
-	if not helpers_ok then
-		helpers_ok, helpers = pcall(require, "test.functional.testnvim")
-	end
+local helpers = require("test.functional.testnvim")()
+local test_assert = require("test.assert")
+
+-- The test-harness does not inject these into the environment of the
+-- spec-files. They all load this module first, so provide them here.
+local testutil = require("test.testutil")
+for _, name in ipairs({
+	"describe",
+	"it",
+	"pending",
+	"setup",
+	"teardown",
+	"before_each",
+	"after_each",
+	"finally",
+}) do
+	_G[name] = testutil[name]
 end
 
-local test_assert_ok, test_assert = pcall(require, "test.assert")
-local assert = {}
-if not test_assert_ok then
-	local luassert = require("luassert")
-	assert.eq = luassert.are.same
-	assert.no_error = function(...)
-		return luassert.has_no.errors(...)
-	end
-	assert.has_error = function(...)
-		return luassert.has.errors(...)
-	end
-	assert.is_true = luassert.is_true
-	assert.is_false = luassert.is_false
-else
-	assert.eq = test_assert.eq
-	assert.no_error = function(fn)
-		local ok, _ = pcall(fn)
-		return ok
-	end
-	assert.has_error = function(fn)
-		local ok, _ = pcall(fn)
-		return not ok
-	end
-	assert.is_true = test_assert.is_true
-	assert.is_false = test_assert.is_false
-end
-
-assert.non_nil = function(val)
-	return val ~= nil
-end
-
-helpers = helpers()
+local assert = {
+	eq = test_assert.eq,
+	no_error = function(fn)
+		test_assert.eq(true, (pcall(fn)))
+	end,
+	has_error = function(fn)
+		test_assert.eq(false, (pcall(fn)))
+	end,
+	is_true = function(val)
+		test_assert.eq(true, val)
+	end,
+	is_false = function(val)
+		test_assert.eq(false, val)
+	end,
+	non_nil = function(val)
+		test_assert.eq(true, val ~= nil)
+	end,
+}
 
 local exec_lua = helpers.exec_lua
 local exec = helpers.exec
@@ -152,38 +149,17 @@ function M.session_setup_luasnip(opts)
 
 	-- stylua: ignore
 	helpers.exec(
-		("source %s/plugin/luasnip.vim"):format(os.getenv("LUASNIP_SOURCE"))
-	)
-	helpers.exec(
 		("luafile %s/plugin/luasnip.lua"):format(os.getenv("LUASNIP_SOURCE"))
 	)
 
 	if setup_parsers then
-		-- adding the lua-parser, is either a nop or adds the parser on
-		-- versions where it does not exist by default.
 		exec_lua([[
-			ts_lang_add =
-				(vim.treesitter.language and vim.treesitter.language.add)
-				and function(lang, path)
-						vim.treesitter.language.add(lang, {path = path})
-					end
-				or vim.treesitter.require_language
-
-			ts_lang_add("json", os.getenv("LUASNIP_SOURCE") .. "/tests/parsers/json.so")
-			ts_lang_add("jsonc", os.getenv("LUASNIP_SOURCE") .. "/tests/parsers/jsonc.so")
+			for _, lang in ipairs({ "json", "jsonc" }) do
+				vim.treesitter.language.add(lang, {
+					path = os.getenv("LUASNIP_SOURCE") .. "/tests/parsers/" .. lang .. ".so"
+				})
+			end
 		]])
-
-		local version = exec_lua([[ return vim.version() ]])
-		local nvim_07_or_09 = (version.minor == 7 or version.minor == 9)
-			and version.major == 0
-		if nvim_07_or_09 then
-			-- 0.7 and 0.9 need a different parser than master :/
-			-- (actually, master has a lua-parser built-in, so we don't need to
-			-- load one at all in that case :) )
-			exec_lua(
-				[[ts_lang_add("lua", os.getenv("LUASNIP_SOURCE") .. "/tests/parsers/lua_07_09.so")]]
-			)
-		end
 	end
 
 	helpers.exec_lua(
@@ -435,7 +411,11 @@ function M.scratch_mv_T(scratch_from, scratch_to)
 	)
 end
 function M.scratch_touch(scratch_rel)
-	os.execute(('touch "%s/%s"'):format(scratchdir_path, scratch_rel))
+	-- don't use `touch`: whether it also sets the time of a file it just created,
+	-- which triggers another fs-event, depends on the implementation.
+	local path = scratchdir_path .. "/" .. scratch_rel
+	vim.uv.fs_close(vim.uv.fs_open(path, "a", tonumber("644", 8)))
+	vim.uv.fs_utime(path, os.time(), os.time())
 end
 
 function M.scratch_clear()
@@ -445,17 +425,11 @@ end
 function M.scratch_edit(scratch_rel)
 	-- trigger BufWritePost.
 	exec(("edit %s/%s"):format(scratchdir_path, scratch_rel))
-
-	-- can replace with "write ++p" once we drop support for old versions.
-	M.scratch_mkdir(scratch_rel:gsub("%/[^%/]+$", ""))
-	exec(("write"):format(scratchdir_path, scratch_rel))
+	exec("write ++p")
 end
 
 function M.new_screen(...)
-	local screen = Screen.new(...)
-	-- screen.attach fails on nvim-0.11.0+
-	pcall(screen.attach, screen)
-	return screen
+	return Screen.new(...)
 end
 
 return M

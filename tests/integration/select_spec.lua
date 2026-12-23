@@ -2,6 +2,7 @@ local ls_helpers = require("helpers")
 local exec_lua, feed, exec =
 	ls_helpers.exec_lua, ls_helpers.feed, ls_helpers.exec
 local Screen = require("test.functional.ui.screen")
+local assert = ls_helpers.assert
 
 describe("Selection", function()
 	local screen
@@ -140,7 +141,7 @@ describe("Selection", function()
 			grid = [[
 			as{3:df qw}er                                         |
 			as{3:df qw}er                                         |
-			as{3:df q}^wer                                         |
+			as{3:df q^w}er                                         |
 			{0:~                                                 }|
 			{0:~                                                 }|
 			{0:~                                                 }|
@@ -167,7 +168,7 @@ describe("Selection", function()
 		feed("<Esc><C-V>kkllll")
 		screen:expect({
 			grid = [[
-			asdf qwe{3:r   }^                                      |
+			asdf qwe{3:r   ^ }                                     |
 			asdf qwe{3:r    }                                     |
 			asdf qwe{3:r    }                                     |
 			{0:~                                                 }|
@@ -194,7 +195,7 @@ describe("Selection", function()
 		feed("i   𝔼f-𝔼abc<Esc>vbb")
 		screen:expect({
 			grid = [[
-			   𝔼f^-{3:𝔼abc}                                        |
+			   𝔼f{3:^-𝔼abc}                                        |
 			{0:~                                                 }|
 			{0:~                                                 }|
 			{0:~                                                 }|
@@ -220,7 +221,7 @@ describe("Selection", function()
 		feed("i   ‖͚asdf‖͚qwer<Esc>vbbh")
 		screen:expect({
 			grid = [[
-			   ‖͚asd^f{3:‖͚qwer}                                     |
+			   ‖͚asd{3:^f‖͚qwer}                                     |
 			{0:~                                                 }|
 			{0:~                                                 }|
 			{0:~                                                 }|
@@ -242,5 +243,31 @@ describe("Selection", function()
 		})
 	end)
 
-	it("does not destroy any registers.", function() end)
+	it("does not destroy any registers.", function()
+		feed("ifirst line<Cr>some word<Esc>")
+		-- fill "0, "1, "- and "z, and let the unnamed register point to "-.
+		feed([[ggyyjdw"zyegg0"_dd]])
+		feed([[oone two<Esc>0dw]])
+		exec_lua([[
+			function regs()
+				local res = {}
+				for name in ('"0123456789-z'):gmatch(".") do
+					res[name] = vim.fn.getreginfo(name)
+				end
+				return res
+			end
+			regs_pre = regs()
+		]])
+		assert.eq("-", exec_lua([[return regs_pre['"'].points_to]]))
+		feed("0ve<Tab><Esc>")
+		assert.eq({ "two" }, exec_lua("return vim.b.LUASNIP_SELECT_RAW"))
+		assert.is_true(exec_lua("return vim.deep_equal(regs_pre, regs())"))
+	end)
+
+	it("does not use text from a register for empty selections.", function()
+		exec_lua([[vim.fn.setreg("z", "register")]])
+		feed("v<Tab><Esc>")
+		assert.eq({ "" }, exec_lua("return vim.b.LUASNIP_SELECT_RAW"))
+		assert.eq("register", exec_lua([[return vim.fn.getreg("z")]]))
+	end)
 end)

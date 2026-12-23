@@ -3,6 +3,25 @@ local exec_lua, feed = ls_helpers.exec_lua, ls_helpers.feed
 local Screen = require("test.functional.ui.screen")
 local assert = ls_helpers.assert
 
+describe("Node", function()
+	it("get_buf_position can return byte- and character-columns.", function()
+		ls_helpers.clear()
+		ls_helpers.session_setup_luasnip()
+		assert.eq(
+			{ { 0, 2 }, { 0, 2 }, { 0, 1 } },
+			exec_lua([[
+				ls.snip_expand(s("trig", { t"ÿ", i(1) }))
+				local node = ls.session.current_nodes[vim.api.nvim_get_current_buf()]
+				return {
+					(node:get_buf_position()),
+					(node:get_buf_position({ raw = true })),
+					(node:get_buf_position({ raw = false })),
+				}
+			]])
+		)
+	end)
+end)
+
 describe("FunctionNode", function()
 	local screen
 
@@ -58,7 +77,7 @@ describe("FunctionNode", function()
 		exec_lua("ls.snip_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-			^a -> a == a                                       |
+			{3:^a} -> a == a                                       |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -117,7 +136,7 @@ describe("FunctionNode", function()
 		]])
 		screen:expect({
 			grid = [[
-			^b{3:bbb} aaaa                                         |
+			{3:^bbbb} aaaa                                         |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -187,7 +206,7 @@ describe("FunctionNode", function()
 			exec_lua("ls.snip_expand(" .. snip .. ")")
 			screen:expect({
 				grid = [[
-			^c{3:ccc} aaaa                                         |
+			{3:^cccc} aaaa                                         |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})
@@ -198,7 +217,7 @@ describe("FunctionNode", function()
 
 			screen:expect({
 				grid = [[
-			cccc ^b{3:bbb}bbbbcccc                                 |
+			cccc {3:^bbbb}bbbbcccc                                 |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})
@@ -221,7 +240,7 @@ describe("FunctionNode", function()
 			exec_lua("ls.change_choice(1)")
 			screen:expect({
 				grid = [[
-			aaaa ^b{3:bbb}bbbbaaaa                                 |
+			aaaa {3:^bbbb}bbbbaaaa                                 |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})

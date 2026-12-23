@@ -1,4 +1,4 @@
-personal_ws-1.1 en 130 utf-8
+personal_ws-1.1 en 133 utf-8
 AbsoluteIndexer
 Autosnippets
 Cfigure
@@ -6,6 +6,7 @@ Cimg
 DeVries
 ECMAscript
 Env
+FreeBSD
 GIFs
 IDEs
 IndentSnippetNode
@@ -15,6 +16,7 @@ Lua
 LuaRock
 LuaSnip
 LuaSnip's
+Makefile
 MiB
 MultiSnippet
 MultiSnippets
@@ -80,6 +82,7 @@ functionNode
 functionNodes
 get's
 globals
+gmake
 honza
 ie
 infinitum

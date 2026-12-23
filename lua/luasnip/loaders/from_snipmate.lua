@@ -1,8 +1,6 @@
 local loader_util = require("luasnip.loaders.util")
-local util = require("luasnip.util.util")
-local tbl_util = require("luasnip.util.table")
-local Path = require("luasnip.util.path")
-local autotable = require("luasnip.util.auto_table").autotable
+local collection_loader = require("luasnip.loaders.collection_loader")
+local table_of_tables = require("luasnip.util.table").table_of_tables
 local digraph = require("luasnip.util.directed_graph")
 local tree_watcher = require("luasnip.loaders.fs_watchers").tree
 local Data = require("luasnip.loaders.data")
@@ -19,7 +17,7 @@ local log = require("luasnip.util.log").new("snipmate-loader")
 --- @param filename string
 --- @return LuaSnip.Loaders.SnippetFileData
 local function load_snipmate(filename)
-	local buffer_ok, buffer = pcall(Path.read_file, filename)
+	local buffer_ok, buffer = pcall(vim.fn.readblob, filename)
 	if not buffer_ok then
 		log.error(("Could not read file %s: %s"):format(filename, buffer))
 		-- return dummy-data.
@@ -168,14 +166,6 @@ function Collection.new(
 		--- @param path string
 		---@return LuaSnip.Loaders.Snipmate.FileCategory?
 		categorize_file = function(path)
-			if not path:sub(1, #root) == root then
-				log.warn(
-					"Tried to filter file `%s`, which is not inside the root `%s`.",
-					path,
-					root
-				)
-				return nil
-			end
 			if snipmate_package_file_filter(path) then
 				local path_ft = loader_util.collection_file_ft(root, path)
 				if ft_filter(path_ft) then
@@ -192,9 +182,9 @@ function Collection.new(
 		add_opts = add_opts,
 		lazy = lazy,
 		-- store ft -> set of files that should be lazy-loaded.
-		lazy_files = autotable(2, { warn = false }),
+		lazy_files = table_of_tables(),
 		-- store for each path the set of filetypes it has been loaded with.
-		loaded_path_fts = autotable(2, { warn = false }),
+		loaded_path_fts = table_of_tables(),
 		-- model filetype-extensions (`extends <someft>` in `ft.snippets`).
 		-- Better than a flat table with t[ft] = {someft=true, somotherft=true}
 		-- since transitive dependencies are easier to understand/query.
@@ -207,13 +197,13 @@ function Collection.new(
 		-- store all files in the collection, by their filetype.
 		-- This information is necessary to handle `extends` even for files
 		-- that are not actually loaded (due to in/exclude).
-		collection_files_by_ft = autotable(2, { warn = false }),
+		collection_files_by_ft = table_of_tables(),
 		-- set if creation successful.
 		watcher = nil,
 	}, Collection_mt)
 
 	-- only register files up to a depth of 2.
-	local ok, err_or_watcher = pcall(tree_watcher, root, 2, {
+	o.watcher = tree_watcher(root, 2, {
 		-- don't handle removals for now.
 		new_file = function(path)
 			---@as LuaSnip.Loaders.Snipmate.FileCategory
@@ -230,17 +220,11 @@ function Collection.new(
 			end
 		end,
 		change_file = function(path)
-			vim.schedule_wrap(function()
+			vim.schedule(function()
 				o:reload(path)
-			end)()
+			end)
 		end,
 	}, { lazy = lazy_watcher, fs_event_providers = fs_event_providers })
-
-	if not ok then
-		error(("Could not create watcher: %s"):format(err_or_watcher))
-	end
-
-	o.watcher = err_or_watcher
 
 	log.info("Initialized snippet-collection at `%s`", root)
 
@@ -266,27 +250,10 @@ function Collection:add_file(path, add_ft)
 	-- register known file.
 	Data.snipmate_ft_paths[add_ft][path] = true
 
-	if self.lazy then
-		if not session.loaded_fts[add_ft] then
-			log.info(
-				"Registering lazy-load-snippets for ft `%s` from file `%s`",
-				add_ft,
-				path
-			)
-
-			-- only register to load later.
-			self.lazy_files[add_ft][path] = true
-			return
-		else
-			log.info(
-				"Filetype `%s` is already active, loading immediately.",
-				add_ft
-			)
-		end
+	if collection_loader.register_file(self, path, add_ft, log) then
+		-- extended filetypes will be loaded in load_file.
+		self:load_file(path, add_ft, "SkipIfLoaded")
 	end
-
-	-- extended filetypes will be loaded in load_file.
-	self:load_file(path, add_ft, "SkipIfLoaded")
 end
 
 --- @alias LuaSnip.Loaders.Snipmate.SkipLoad
@@ -325,20 +292,21 @@ function Collection:load_file(path, ft, skip_load_mode)
 	local snippets = data.snippets
 	local autosnippets = data.autosnippets
 	-- data.misc is user-input, clean it here.
-	local extended_fts = util.deduplicate(data.misc)
+	local extended_fts = vim.list.unique(data.misc)
 
 	-- ignored if it already exists.
 	self.ft_extensions:set_vertex(ft)
 	-- make sure we don't retain any old dependencies.
-	self.ft_extensions:clear_edges(path)
+	-- The file may also be loaded for other filetypes, whose edges have to be
+	-- retained => label edges with path and ft.
+	local edge_label = path .. "\n" .. ft
+	self.ft_extensions:clear_edges(edge_label)
 
 	for _, extended_ft in pairs(extended_fts) do
 		-- ignored if it already exists.
 		self.ft_extensions:set_vertex(extended_ft)
 		-- snippets for extended_ft should also be loaded if ft is loaded
-		-- label edge with path, so all edges from this file can be updated on
-		-- reload.
-		self.ft_extensions:set_edge(extended_ft, ft, path)
+		self.ft_extensions:set_edge(extended_ft, ft, edge_label)
 	end
 
 	loader_util.add_file_snippets(
@@ -394,7 +362,7 @@ function Collection:do_lazy_load(lazy_ft)
 end
 -- will only do something, if the file at `path` is actually in the collection.
 function Collection:reload(path)
-	local loaded_fts = tbl_util.set_to_list(self.loaded_path_fts[path])
+	local loaded_fts = vim.tbl_keys(self.loaded_path_fts[path])
 	for _, loaded_ft in ipairs(loaded_fts) do
 		-- will override previously-loaded snippets from this path.
 		self:load_file(path, loaded_ft, "ForceLoad")
@@ -408,105 +376,15 @@ function Collection:stop()
 	self.watcher:stop()
 end
 
-local M = {}
-
-function M._load_lazy_loaded_ft(ft)
-	log.info("Loading lazy-load-snippets for filetype `%s`", ft)
-
-	for _, collection in ipairs(Data.snipmate_collections) do
-		collection:do_lazy_load(ft)
-	end
-end
-
---- Generalized loading of collections.
---- @param lazy boolean Whether the collection should be loaded lazily.
---- @param opts LuaSnip.Loaders.LoadOpts?
-local function _load(lazy, opts)
-	local o = loader_util.normalize_opts(opts)
-
-	local collection_roots = loader_util.resolve_root_paths(o.paths, "snippets")
-	local lazy_roots = loader_util.resolve_lazy_root_paths(o.lazy_paths)
-
-	log.info(
-		"Found roots `%s` for paths `%s`.",
-		vim.inspect(collection_roots),
-		vim.inspect(o.paths)
-	)
-	if o.paths and #o.paths ~= #collection_roots then
-		log.warn(
-			"Could not resolve all collection-roots for paths `%s`: only found `%s`",
-			vim.inspect(o.paths),
-			vim.inspect(collection_roots)
-		)
-	end
-
-	log.info(
-		"Determined roots `%s` for lazy_paths `%s`.",
-		vim.inspect(lazy_roots),
-		vim.inspect(o.lazy_paths)
-	)
-	if o.lazy_paths and #o.lazy_paths ~= #lazy_roots then
-		log.warn(
-			"Could not resolve all collection-roots for lazy_paths `%s`: only found `%s`",
-			vim.inspect(o.lazy_paths),
-			vim.inspect(lazy_roots)
-		)
-	end
-
-	for paths_lazy, roots in pairs({
-		[true] = lazy_roots,
-		[false] = collection_roots,
-	}) do
-		for _, collection_root in ipairs(roots) do
-			local ok, coll_or_err = pcall(
-				Collection.new,
-				collection_root,
-				lazy,
-				o.include,
-				o.exclude,
-				o.add_opts,
-				paths_lazy,
-				o.fs_event_providers
-			)
-
-			if not ok then
-				log.error(
-					"Could not create collection at %s: %s",
-					collection_root,
-					coll_or_err
-				)
-			else
-				table.insert(Data.snipmate_collections, coll_or_err)
-			end
-		end
-	end
-end
-
---- Load snipmate-snippet-collections immediately.
---- @param opts LuaSnip.Loaders.LoadOpts?
-function M.load(opts)
-	_load(false, opts)
-end
-
---- Load snipmate-snippet-collections on demand.
---- @param opts LuaSnip.Loaders.LoadOpts?
-function M.lazy_load(opts)
-	_load(true, opts)
-	-- load for current buffer on startup.
-	for _, ft in
-		ipairs(loader_util.get_load_fts(vim.api.nvim_get_current_buf()))
-	do
-		M._load_lazy_loaded_ft(ft)
-	end
-end
-
-function M.clean()
-	for _, collection in ipairs(Data.snipmate_collections) do
-		collection:stop()
-	end
-	Data.snipmate_ft_paths = autotable(2)
-	-- don't reset cache, snippets are correctly updated on file-change anyway,
-	-- and there is no persistent data passed on.
-end
+local M = collection_loader.new({
+	new_collection = Collection.new,
+	collections_key = "snipmate_collections",
+	ft_paths_key = "snipmate_ft_paths",
+	get_roots = function(paths)
+		return loader_util.resolve_root_paths(paths, "snippets")
+	end,
+	get_lazy_roots = loader_util.resolve_lazy_root_paths,
+	log = log,
+})
 
 return M

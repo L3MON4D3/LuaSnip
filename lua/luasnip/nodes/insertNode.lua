@@ -22,10 +22,7 @@ local function I(pos, static_text, opts)
 		node = ExitNode:new({
 			pos = pos,
 			mark = nil,
-			dependents = {},
 			type = types.exitNode,
-			-- will only be needed for 0-node, -1-node isn't set with this.
-			ext_gravities_active = { false, false },
 			inner_active = false,
 			input_active = false,
 		}, opts)
@@ -33,7 +30,6 @@ local function I(pos, static_text, opts)
 		node = InsertNode:new({
 			pos = pos,
 			mark = nil,
-			dependents = {},
 			type = types.insertNode,
 			inner_active = false,
 			input_active = false,
@@ -151,80 +147,51 @@ function InsertNode:jump_into(dir, no_move, dry_run)
 	self:init_dry_run_inner_active(dry_run)
 
 	if self:is_inner_active(dry_run) then
-		if dir == 1 then
-			if self.next then
-				self:input_leave_children(dry_run)
-				self:input_leave(no_move, dry_run)
-				return self.next:jump_into(dir, no_move, dry_run)
-			else
-				return nil
-			end
-		else
-			if self.prev then
-				self:input_leave_children(dry_run)
-				self:input_leave(no_move, dry_run)
-				return self.prev:jump_into(dir, no_move, dry_run)
-			else
-				return nil
-			end
+		local next_node = self:neighbour(dir)
+		if not next_node then
+			return nil
 		end
+
+		self:input_leave_children(dry_run)
+		self:input_leave(no_move, dry_run)
+		return next_node:jump_into(dir, no_move, dry_run)
 	else
 		self:input_enter(no_move, dry_run)
 		return self
 	end
 end
 
-function ExitNode:jump_from(dir, no_move, dry_run)
-	self:init_dry_run_inner_active(dry_run)
-
-	local next_node = util.ternary(dir == 1, self.next, self.prev)
-	local next_inner_node =
-		util.ternary(dir == 1, self.inner_first, self.inner_last)
-
-	if next_inner_node then
-		self:input_enter_children(dry_run)
-		return next_inner_node:jump_into(dir, no_move, dry_run)
-	else
-		if next_node then
-			local next_node_dry_run = { active = {} }
-			-- don't have to `init_dry_run_inner_active` since this node does
-			-- not have children active if jump_from is called.
-
-			-- true: don't move
-			local target_node =
-				next_node:jump_into(dir, true, next_node_dry_run)
-			-- if there is no node that can serve as jump-target, just remain
-			-- here.
-			-- Regular insertNodes don't have to handle this, since there is
-			-- always an exitNode or another insertNode at their endpoints.
-			if not target_node then
-				return self
-			end
-
-			self:input_leave(no_move, dry_run)
-			return next_node:jump_into(dir, no_move, dry_run) or self
-		else
-			return self
-		end
-	end
-end
-
 function InsertNode:jump_from(dir, no_move, dry_run)
 	self:init_dry_run_inner_active(dry_run)
 
-	local next_node = util.ternary(dir == 1, self.next, self.prev)
-	local next_inner_node =
-		util.ternary(dir == 1, self.inner_first, self.inner_last)
-
+	local next_inner_node = self:inner_neighbour(dir)
 	if next_inner_node then
 		self:input_enter_children(dry_run)
 		return next_inner_node:jump_into(dir, no_move, dry_run)
-	else
-		if next_node then
-			self:input_leave(no_move, dry_run)
-			return next_node:jump_into(dir, no_move, dry_run)
-		end
 	end
+
+	local next_node = self:neighbour(dir)
+	if next_node then
+		self:input_leave(no_move, dry_run)
+		return next_node:jump_into(dir, no_move, dry_run)
+	end
+end
+
+function ExitNode:jump_from(dir, no_move, dry_run)
+	if self:inner_neighbour(dir) then
+		return InsertNode.jump_from(self, dir, no_move, dry_run)
+	end
+
+	-- if there is no node that can serve as jump-target, just remain here.
+	-- Regular insertNodes don't have to handle this, since there is always an
+	-- exitNode or another insertNode at their endpoints.
+	local next_node = self:neighbour(dir)
+	-- true: don't move
+	if not next_node or not next_node:jump_into(dir, true, { active = {} }) then
+		return self
+	end
+
+	return InsertNode.jump_from(self, dir, no_move, dry_run) or self
 end
 
 function InsertNode:input_enter_children(dry_run)
@@ -291,16 +258,9 @@ function InsertNode:subtree_set_pos_rgrav(pos, direction, rgrav)
 
 	local own_child_snippets = self:child_snippets()
 
-	local child_from_indx
-	if direction == 1 then
-		child_from_indx = 1
-	else
-		child_from_indx = #own_child_snippets
-	end
-
 	node_util.nodelist_adjust_rgravs(
 		own_child_snippets,
-		child_from_indx,
+		direction == 1 and 1 or #own_child_snippets,
 		pos,
 		direction,
 		rgrav,
@@ -387,14 +347,7 @@ function InsertNode:get_snippetstring()
 			snippetstring:append_text(
 				str_util.multiline_substr(text, current, snip_from_base_rel)
 			)
-			snippetstring:append_snip(
-				snip,
-				str_util.multiline_substr(
-					text,
-					snip_from_base_rel,
-					snip_to_base_rel
-				)
-			)
+			snippetstring:append_snip(snip)
 			current = snip_to_base_rel
 		end
 	end
@@ -513,7 +466,6 @@ function InsertNode:subtree_do(opts)
 			snip:subtree_do(opts)
 		end
 	end
-	opts.post(self)
 end
 
 return {

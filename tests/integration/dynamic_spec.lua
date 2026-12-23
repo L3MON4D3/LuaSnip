@@ -61,7 +61,7 @@ describe("DynamicNode", function()
 		-- selected and indented.
 		screen:expect({
 			grid = [[
-			        yep ^l{3:ine1}                                 |
+			        yep {3:^line1}                                 |
 			{3:        line2}                                     |
 			{2:-- SELECT --}                                      |]],
 		})
@@ -85,7 +85,7 @@ describe("DynamicNode", function()
 		exec_lua("ls.snip_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-			^p{3:reset}preset                                      |
+			{3:^preset}preset                                      |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -112,7 +112,7 @@ describe("DynamicNode", function()
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			nomorepresetreset^n{3:omorepresetreset}                |
+			nomorepresetreset{3:^nomorepresetreset}                |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -138,7 +138,7 @@ describe("DynamicNode", function()
 		-- one char of selection is just the cursor, so no ${3:...}.
 		screen:expect({
 			grid = [[
-			^abab                                              |
+			{3:^a}bab                                              |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -147,7 +147,7 @@ describe("DynamicNode", function()
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			c^bcb                                              |
+			c{3:^b}cb                                              |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -181,7 +181,7 @@ describe("DynamicNode", function()
 		exec_lua("ls.snip_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-			^aasample_text                                     |
+			{3:^a}asample_text                                     |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -247,7 +247,7 @@ describe("DynamicNode", function()
 		exec_lua("ls.snip_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-			^aaa                                               |
+			{3:^a}aa                                               |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -298,7 +298,7 @@ describe("DynamicNode", function()
 		exec_lua("ls.snip_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-			^a{3:aa}aaa                                            |
+			{3:^aaa}aaa                                            |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -385,7 +385,7 @@ describe("DynamicNode", function()
 		]])
 		screen:expect({
 			grid = [[
-    ^e{3:sdf}                                              |
+    {3:^esdf}                                              |
     {0:~                                                 }|
     {2:-- SELECT --}                                      |
   ]],
@@ -425,7 +425,7 @@ describe("DynamicNode", function()
 			exec_lua("ls.lsp_expand('${1:asdf}')")
 			screen:expect({
 				grid = [[
-    e^e{3:sdf}sdf                                          |
+    e{3:^esdf}sdf                                          |
     {0:~                                                 }|
     {2:-- SELECT --}                                      |
   ]],
@@ -448,7 +448,7 @@ describe("DynamicNode", function()
 
 		screen:expect({
 			grid = [[
-    ^e{3:esdf}                                             |
+    {3:^eesdf}                                             |
     {0:~                                                 }|
     {2:-- SELECT --}                                      |
   ]],
@@ -460,6 +460,82 @@ describe("DynamicNode", function()
     {0:~                                                 }|
                                                       |
   ]],
+		})
+	end)
+
+	it("can be updated externally, as recommended in the wiki.", function()
+		exec_lua([[
+			local util = require("luasnip.util.util")
+			local node_util = require("luasnip.nodes.util")
+
+			function external_update()
+				local current = ls.session.current_nodes[1]
+				local dynamic = current
+				while not dynamic.dynamicNode do
+					dynamic = dynamic.parent
+				end
+				dynamic = dynamic.dynamicNode
+
+				local insert_pre_call = vim.fn.mode() == "i"
+				local cursor_relative = util.pos_sub(
+					util.get_cursor_0ind(),
+					current.mark:get_endpoint(1)
+				)
+
+				node_util.leave_nodes_between(dynamic.snip, current)
+				dynamic.user_args[1](dynamic.parent.snippet)
+				dynamic.last_args = nil
+				dynamic:update()
+
+				local target = dynamic:find_node(function(node)
+					return node.key == current.key
+				end)
+				node_util.enter_nodes_between(dynamic, target)
+				if insert_pre_call then
+					util.set_cursor_0ind(util.pos_add(
+						target.mark:get_endpoint(1),
+						cursor_relative
+					))
+				else
+					node_util.select_node(target)
+				end
+				ls.session.current_nodes[1] = target
+			end
+
+			ls.snip_expand(s("trig", {
+				t"<", d(1, function(_, snip)
+					snip.count = snip.count or 1
+					return sn(nil, {
+						t(("-"):rep(snip.count)),
+						r(1, "content", i(1, "abc", {key = "content"}))
+					})
+				end, {}, {
+					user_args = {function(snip) snip.count = snip.count + 1 end}
+				}), t">"
+			}))
+		]])
+		screen:expect({
+			grid = [[
+			<-{3:^abc}>                                            |
+			{0:~                                                 }|
+			{2:-- SELECT --}                                      |]],
+		})
+
+		exec_lua("external_update()")
+		screen:expect({
+			grid = [[
+			<--{3:^abc}>                                           |
+			{0:~                                                 }|
+			{2:-- SELECT --}                                      |]],
+		})
+
+		feed("xyz<Left>")
+		exec_lua("external_update()")
+		screen:expect({
+			grid = [[
+			<---xy^z>                                          |
+			{0:~                                                 }|
+			{2:-- INSERT --}                                      |]],
 		})
 	end)
 end)

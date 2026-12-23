@@ -11,16 +11,14 @@ local matches = {
 
 local function wrap_resolve_expand_params(match_pattern, user_resolve)
 	return function(snippet, line_to_cursor, match, captures)
-		if line_to_cursor:sub(1, -1 - #match):match(match_pattern) == nil then
+		local postfix_match =
+			line_to_cursor:sub(1, -1 - #match):match(match_pattern)
+		if not postfix_match then
 			return nil
 		end
 
 		local pos = util.get_cursor_0ind()
-		local line_to_cursor_except_match =
-			line_to_cursor:sub(1, #line_to_cursor - #match)
-		local postfix_match = line_to_cursor_except_match:match(match_pattern)
-			or ""
-		local res = {
+		return node_util.extend_expand_params({
 			clear_region = {
 				from = { pos[1], pos[2] - #postfix_match - #match },
 				to = pos,
@@ -28,20 +26,7 @@ local function wrap_resolve_expand_params(match_pattern, user_resolve)
 			env_override = {
 				POSTFIX_MATCH = postfix_match,
 			},
-		}
-
-		if user_resolve then
-			local user_res =
-				user_resolve(snippet, line_to_cursor, match, captures)
-			if user_res then
-				res = vim.tbl_deep_extend("force", res, user_res, {
-					env_override = {},
-				})
-			else
-				return nil
-			end
-		end
-		return res
+		}, user_resolve, snippet, line_to_cursor, match, captures)
 	end
 end
 
@@ -49,10 +34,10 @@ local function postfix(context, nodes, opts)
 	opts = opts or {}
 	local user_callback = vim.tbl_get(opts, "callbacks", -1, events.pre_expand)
 
-	util.validate("context", context, { "string", "table" })
-	util.validate("nodes", nodes, "table")
-	util.validate("opts", opts, "table")
-	util.validate("user_callback", user_callback, { "function" }, true)
+	vim.validate("context", context, { "string", "table" })
+	vim.validate("nodes", nodes, "table")
+	vim.validate("opts", opts, "table")
+	vim.validate("user_callback", user_callback, { "function" }, true)
 
 	context = node_util.wrap_context(context)
 	context.wordTrig = false

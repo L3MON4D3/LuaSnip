@@ -130,7 +130,7 @@ describe("Parser", function()
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			add ^b c                                           |
+			add {3:^b} c                                           |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -139,7 +139,7 @@ describe("Parser", function()
 		exec_lua("ls.jump(-1)")
 		screen:expect({
 			grid = [[
-			a^d{3:d} ee c                                          |
+			a{3:^dd} ee c                                          |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -147,7 +147,7 @@ describe("Parser", function()
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			add ^e{3:e} c                                          |
+			add {3:^ee} c                                          |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -416,7 +416,7 @@ describe("Parser", function()
 		exec_lua("ls.lsp_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-			^q{3:wer} asdf                                         |
+			{3:^qwer} asdf                                         |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -436,7 +436,7 @@ describe("Parser", function()
 		-- multicursors :(
 		screen:expect({
 			grid = [[
-			asdf ^a{3:sdf} asdf                                    |
+			asdf {3:^asdf} asdf                                    |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -454,7 +454,7 @@ describe("Parser", function()
 		-- multicursors :(
 		screen:expect({
 			grid = [[
-			asdf ^a{3:sdf} asdf                                    |
+			asdf {3:^asdf} asdf                                    |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -501,7 +501,7 @@ describe("Parser", function()
 			exec_lua("ls.lsp_expand(" .. snip .. ")")
 			screen:expect({
 				grid = [[
-			^b{3:bb} a B b a                                       |
+			{3:^bbb} a B b a                                       |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})
@@ -539,7 +539,7 @@ describe("Parser", function()
 		exec_lua("ls.lsp_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-			a^M{3:ISSING_VAR}a                                     |
+			a{3:^MISSING_VAR}a                                     |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -562,7 +562,7 @@ describe("Parser", function()
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			a^M{3:ISSING_VAR}a                                     |
+			a{3:^MISSING_VAR}a                                     |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -595,7 +595,7 @@ describe("Parser", function()
 		-- line index should be selected!
 		screen:expect({
 			grid = [[
-			a^0a                                               |
+			a{3:^0}a                                               |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -676,7 +676,7 @@ describe("Parser", function()
 		-- the \t in front of $1 is extended to both lines of $TM_SELECTED_TEXT.
 		screen:expect({
 			grid = [[
-			        ^a{3:sdf}                                      |
+			        {3:^asdf}                                      |
 			{3:        asdf}b                                     |
 			{2:-- SELECT --}                                      |]],
 		})
@@ -692,7 +692,7 @@ describe("Parser", function()
 		-- the \t in front of $1 is extended to both lines of $TM_SELECTED_TEXT.
 		screen:expect({
 			grid = [[
-			^A{3:_VARIABLE_DOES_IT_EXIST_QUESTION_MARK}            |
+			{3:^A_VARIABLE_DOES_IT_EXIST_QUESTION_MARK}            |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -706,7 +706,7 @@ describe("Parser", function()
 
 		screen:expect({
 			grid = [[
-			 a ^d{3:efault}                                        |
+			 a {3:^default}                                        |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -776,7 +776,7 @@ describe("Parser", function()
 
 			screen:expect({
 				grid = [[
-			^a{3:sdf.asdf} asdf-asdf                               |
+			{3:^asdf.asdf} asdf-asdf                               |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})
@@ -799,7 +799,7 @@ describe("Parser", function()
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			  a ^d{3:efault}                                       |
+			  a {3:^default}                                       |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -880,7 +880,7 @@ describe("Parser", function()
 		exec_lua("ls.snip_expand(ls.parser.parse_snipmate('', " .. snip .. "))")
 		screen:expect({
 			grid = [[
-			The year is ^l{3:ellol}                                |
+			The year is {3:^lellol}                                |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -893,7 +893,7 @@ describe("Parser", function()
 		exec_lua("ls.snip_expand(ls.parser.parse_snipmate('', " .. snip .. "))")
 		screen:expect({
 			grid = [[
-			The year is ^r{3:rradsf} leeeeel                       |
+			The year is {3:^rrradsf} leeeeel                       |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -922,7 +922,7 @@ describe("Parser", function()
 			exec_lua("ls.lsp_expand([[" .. snip .. "]])")
 			screen:expect({
 				grid = [[
-			^ {3:asdf ${}}                                         |
+			{3:^ asdf ${}}                                         |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})

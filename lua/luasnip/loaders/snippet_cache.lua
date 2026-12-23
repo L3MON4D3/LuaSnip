@@ -1,4 +1,4 @@
-local uv = vim.uv or vim.loop
+local uv = vim.uv
 local duplicate = require("luasnip.nodes.duplicate")
 
 --- Stores modified time for a file.
@@ -64,12 +64,7 @@ function SnippetCache:fetch(fname)
 	--- @as LuaSnip.Loaders.SnippetCache.Mtime
 	local mtime = current_stat and current_stat.mtime
 
-	if
-		cached
-		and mtime
-		and mtime.sec == cached.mtime.sec
-		and mtime.nsec == cached.mtime.nsec
-	then
+	if cached and mtime and vim.deep_equal(mtime, cached.mtime) then
 		-- happy path: data is cached, and valid => just return cached data.
 		return copy_filedata(cached.data)
 	end

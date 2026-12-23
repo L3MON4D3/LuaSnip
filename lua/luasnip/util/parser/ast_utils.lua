@@ -3,7 +3,6 @@ local types = Ast.node_type
 local util = require("luasnip.util.util")
 local Str = require("luasnip.util.str")
 local log = require("luasnip.util.log").new("parser")
-local jsregexp_compile_safe = require("luasnip.util.jsregexp")
 
 local directed_graph = require("luasnip.util.directed_graph")
 
@@ -34,16 +33,13 @@ end
 -- in "${1:aa}, ${1|b,c|}" ${1|b,c} is the copy => with these two the position
 -- determines which is the real tabstop => they have the same priority.
 -- in "$1 ${1:aa}", $1 is the copy, so it has to have a lower priority.
+local real_tabstop_prio = {
+	[types.TABSTOP] = 1,
+	[types.PLACEHOLDER] = 2,
+	[types.CHOICE] = 2,
+}
 local function type_real_tabstop_prio(node)
-	local _type_real_tabstop_prio = {
-		[types.TABSTOP] = 1,
-		[types.PLACEHOLDER] = 2,
-		[types.CHOICE] = 2,
-	}
-	if node.transform then
-		return 0
-	end
-	return _type_real_tabstop_prio[node.type]
+	return node.transform and 0 or real_tabstop_prio[node.type]
 end
 
 ---The name of this function is horrible, but I can't come up with something
@@ -62,7 +58,7 @@ local function real_tabstop_order_less(prev_node, current_node)
 	local prio_prev = type_real_tabstop_prio(prev_node)
 	local prio_current = type_real_tabstop_prio(current_node)
 	-- if type-prio is the same, the one that appeared earlier is the real tabstop.
-	return prio_prev == prio_current and false or prio_prev < prio_current
+	return prio_prev < prio_current
 end
 
 ---Find the real (eg. the one that is not a copy) $0.
@@ -112,36 +108,10 @@ local function real_zero_node(ast)
 	return real_zero, real_zero_indx, is_copied
 end
 
-local function count_tabstop(ast, tabstop_indx)
-	local count = 0
-
-	predicate_ltr_nodes(ast, function(node)
-		if node.tabstop == tabstop_indx then
-			count = count + 1
-		end
-		-- only stop once all nodes were looked at.
-		return false
-	end)
-
-	return count
-end
-
 local function text_only_placeholder(placeholder)
-	local only_text = true
-
-	predicate_ltr_nodes(placeholder, function(node)
-		if node == placeholder then
-			-- ignore placeholder.
-			return false
-		end
-		if node.type ~= types.TEXT then
-			only_text = false
-			-- we found non-text, no need to search more.
-			return true
-		end
+	return not predicate_ltr_nodes(placeholder, function(node)
+		return node ~= placeholder and node.type ~= types.TEXT
 	end)
-
-	return only_text
 end
 
 local function max_position(ast)
@@ -179,8 +149,7 @@ function M.fix_zero(ast)
 	if
 		not zn
 		or (
-			zn
-			and not is_copied
+			not is_copied
 			and (zn.type == types.TABSTOP or (zn.type == types.PLACEHOLDER and text_only_placeholder(
 				zn
 			)))
@@ -303,6 +272,7 @@ local function apply_transform_format(nodes, match)
 end
 
 function M.apply_transform(transform)
+	local jsregexp_compile_safe = util.get_jsregexp()
 	if jsregexp_compile_safe then
 		local reg_compiled, err =
 			jsregexp_compile_safe(transform.pattern, transform.option)

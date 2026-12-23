@@ -180,15 +180,12 @@ local function format_nodes(str, nodes, opts)
 	-- allow to pass a single node
 	nodes = util.wrap_nodes(nodes)
 
-	-- optimization: avoid splitting multiple times
-	local lines = nil
-
-	lines = vim.split(str, "\n", true)
+	local lines = vim.split(str, "\n", { plain = true })
 	Str.process_multiline(lines, opts)
 	str = table.concat(lines, "\n")
 
 	-- pop format_nodes's opts
-	for key, _ in ipairs(defaults) do
+	for key, _ in pairs(defaults) do
 		opts[key] = nil
 	end
 
@@ -196,7 +193,7 @@ local function format_nodes(str, nodes, opts)
 	return vim.tbl_map(function(part)
 		-- wrap strings in text nodes
 		if type(part) == "string" then
-			return text_node(vim.split(part, "\n", true))
+			return text_node(vim.split(part, "\n", { plain = true }))
 		else
 			return part
 		end

@@ -49,6 +49,12 @@ describe("split_lines", function()
 		{ "aaa", "", "", "ccc" }
 	)
 
+	check(
+		"works for unix-files without trailing newline",
+		"aaa\nbbb\nccc",
+		{ "aaa", "bbb", "ccc" }
+	)
+
 	check("works for mac-files", "aaa\rbbb\rccc\r", { "aaa", "bbb", "ccc" })
 	check(
 		"works for mac-files with empty last line",

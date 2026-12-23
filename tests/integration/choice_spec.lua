@@ -87,7 +87,7 @@ describe("ChoiceNode", function()
 
 		screen:expect({
 			grid = [[
-			^a a                                               |
+			{3:^a} a                                               |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -128,7 +128,7 @@ describe("ChoiceNode", function()
 		)
 		screen:expect({
 			grid = [[
-			^c b                                               |
+			{3:^c} b                                               |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -189,7 +189,7 @@ describe("ChoiceNode", function()
 
 		screen:expect({
 			grid = [[
-			^aa                                                |
+			{3:^a}a                                                |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -198,7 +198,7 @@ describe("ChoiceNode", function()
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			b^b                                                |
+			b{3:^b}                                                |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -231,7 +231,7 @@ describe("ChoiceNode", function()
 		exec_lua("ls.change_choice()")
 		screen:expect({
 			grid = [[
-			c^c                                                |
+			c{3:^c}                                                |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -344,7 +344,7 @@ describe("ChoiceNode", function()
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-    qwer^q{3:wer}                                          |
+    qwer{3:^qwer}                                          |
     {0:~                                                 }|
     {2:-- SELECT --}                                      |
   ]],
@@ -352,7 +352,7 @@ describe("ChoiceNode", function()
 		exec_lua("ls.change_choice(1)")
 		screen:expect({
 			grid = [[
-    a^q{3:wer}qwera                                        |
+    a{3:^qwer}qwera                                        |
     {0:~                                                 }|
     {2:-- SELECT --}                                      |
   ]],
@@ -421,7 +421,7 @@ describe("ChoiceNode", function()
 		screen:expect({
 			grid = [[
     local function fname()                            |
-            ^a{3:sdf}                                      |
+            {3:^asdf}                                      |
     {3:asdf}                                              |
     {3:qwer}                                              |
     {3:        aaaa}                                      |
@@ -433,7 +433,7 @@ describe("ChoiceNode", function()
 		screen:expect({
 			grid = [[
             aaaa                                      |
-    bbbb^a{3:sdf}                                          |
+    bbbb{3:^asdf}                                          |
     {3:asdf}                                              |
     {3:qwer}                                              |
     {3:        aaaa}                                      |
@@ -456,7 +456,7 @@ describe("ChoiceNode", function()
 		screen:expect({
 			grid = [[
     local function fname()                            |
-            for ^k, v in pairs() do                    |
+            for {3:^k}, v in pairs() do                    |
                                                       |
             endi                                      |
     end                                               |
@@ -468,7 +468,7 @@ describe("ChoiceNode", function()
 		screen:expect({
 			grid = [[
     local function fname()                            |
-            for ^v{3:al} in  do                            |
+            for {3:^val} in  do                            |
                                                       |
             endi                                      |
     end                                               |
@@ -517,7 +517,7 @@ describe("ChoiceNode", function()
 		feed("<cmd>lua require('luasnip.extras.select_choice')()<Cr>2<Cr>")
 		screen:expect({
 			grid = [[
-    for ^v{3:al} in  do                                    |
+    for {3:^val} in  do                                    |
                                                       |
     {2:-- SELECT --}                                      |
   ]],
@@ -617,7 +617,7 @@ describe("ChoiceNode", function()
 		]])
 
 		screen:expect([[
-  :.ccee ee :^c{3:c}eeee: ee ee.:                        |
+  :.ccee ee :{3:^cc}eeee: ee ee.:                        |
   {0:~                                                 }|
   {2:-- SELECT --}                                      |
 ]])
@@ -637,20 +637,20 @@ describe("ChoiceNode", function()
 		exec_lua("ls.jump(-1)")
 		exec_lua("ls.jump(1)")
 		screen:expect([[
-  :.cc^e{3:e ee :.ccee eeee ee.: ee ee}.:                |
+  :.cc{3:^ee ee :.ccee eeee ee.: ee ee}.:                |
   {0:~                                                 }|
   {2:-- SELECT --}                                      |
 ]])
 		exec_lua("ls.change_choice(1)")
 		screen:expect([[
-  :cc^e{3:e ee :.ccee eeee ee.: ee ee}:                  |
+  :cc{3:^ee ee :.ccee eeee ee.: ee ee}:                  |
   {0:~                                                 }|
   {2:-- SELECT --}                                      |
 ]])
 		exec_lua("ls.jump(1)")
 		exec_lua("ls.jump(1)")
 		screen:expect([[
-  :ccee ee :.cc^e{3:e eeee ee}.: ee ee:                  |
+  :ccee ee :.cc{3:^ee eeee ee}.: ee ee:                  |
   {0:~                                                 }|
   {2:-- SELECT --}                                      |
 ]])
@@ -676,14 +676,14 @@ describe("ChoiceNode", function()
 			ls.snip_expand(s("bad", {i(1, "i…i")}))
 		]=])
 		screen:expect([[
-  a a ^i{3:…i} a a                                       |
+  a a {3:^i…i} a a                                       |
   {0:~                                                 }|
   {2:-- SELECT --}                                      |
 ]])
 
 		exec_lua("ls.change_choice(1)")
 		screen:expect([[
-  bb a ^i{3:…i} a bb                                     |
+  bb a {3:^i…i} a bb                                     |
   {0:~                                                 }|
   {2:-- SELECT --}                                      |
 ]])
@@ -700,4 +700,20 @@ describe("ChoiceNode", function()
   {2:-- INSERT --}                                      |
 ]])
 	end)
+
+	it(
+		"set_choice with an invalid index does not remove the snippet.",
+		function()
+			exec_lua([[ls.snip_expand(s("trig", { c(1, { t"a", t"b" }) }))]])
+			assert.eq(
+				{ false, true },
+				exec_lua(
+					[[return { (pcall(ls.set_choice, 3)), ls.choice_active() }]]
+				)
+			)
+
+			exec_lua("ls.set_choice(2)")
+			assert.eq("b", exec_lua("return vim.api.nvim_get_current_line()"))
+		end
+	)
 end)

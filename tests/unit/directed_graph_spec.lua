@@ -6,6 +6,23 @@ describe("luasnip.util.directed_graph:", function()
 	ls_helpers.clear()
 	exec("set rtp+=" .. os.getenv("LUASNIP_SOURCE"))
 
+	it("clear_edges removes all edges with the given label", function()
+		assert.eq(
+			{ "a", "b" },
+			exec_lua([[
+				local g = require("luasnip.util.directed_graph").new_labeled()
+				g:set_edge("a", "b", "label1")
+				g:set_edge("a", "c", "label1")
+				g:set_edge("a", "b", "label2")
+				g:clear_edges("label1")
+
+				local reachable = g:connected_component("a", "Forward")
+				table.sort(reachable)
+				return reachable
+			]])
+		)
+	end)
+
 	-- count and edges separately because
 	-- 1. it's easier and
 	-- 2. otherwise (pass only edges) we can't create vertices without edges.

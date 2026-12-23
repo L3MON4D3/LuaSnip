@@ -1,6 +1,5 @@
 local util = require("luasnip.util.util")
 local str_util = require("luasnip.util.str")
-local tbl_util = require("luasnip.util.table")
 local ext_util = require("luasnip.util.ext_opts")
 local types = require("luasnip.util.types")
 local key_indexer = require("luasnip.nodes.key_indexer")
@@ -12,7 +11,7 @@ local function subsnip_init_children(parent, children)
 	for _, child in ipairs(children) do
 		if child.type == types.snippetNode then
 			child.snippet = parent.snippet
-			child:resolve_child_ext_opts()
+			child:resolve_child_ext_opts(parent.effective_child_ext_opts)
 		end
 		child:resolve_node_ext_opts()
 		child:subsnip_init()
@@ -127,38 +126,20 @@ local function enter_nodes_between(parent, child, no_move)
 	nodes[#nodes]:input_enter(no_move)
 end
 
+-- not used in here, but by recipes in the wiki.
 local function select_node(node)
-	local node_begin, node_end = node.mark:pos_begin_end_raw()
-	feedkeys.select_range(node_begin, node_end)
-end
-
-local function print_dict(dict)
-	print(vim.inspect(dict, {
-		process = function(item, path)
-			if path[#path] == "node" or path[#path] == "dependent" then
-				return "node@" .. vim.inspect(item.absolute_position)
-			elseif path[#path] ~= vim.inspect.METATABLE then
-				return item
-			end
-		end,
-	}))
+	feedkeys.select_range(node.mark:pos_begin_end_raw())
 end
 
 local function init_node_opts(opts)
 	local in_node = {}
-	if not opts then
-		opts = {}
-	end
+	opts = opts or {}
 
 	-- copy once here, the opts might be reused.
 	in_node.node_ext_opts =
 		ext_util.complete(vim.deepcopy(opts.node_ext_opts or {}))
 
-	if opts.merge_node_ext_opts == nil then
-		in_node.merge_node_ext_opts = true
-	else
-		in_node.merge_node_ext_opts = opts.merge_node_ext_opts
-	end
+	in_node.merge_node_ext_opts = vim.nonnil(opts.merge_node_ext_opts, true)
 
 	in_node.key = opts.key
 
@@ -184,45 +165,6 @@ local function wrap_context(context)
 	end
 end
 
-local function linkable_node(node)
-	-- node.type has to be one of insertNode, exitNode.
-	return vim.tbl_contains({ types.insertNode, types.exitNode }, node.type)
-end
-
--- mainly used internally, by binarysearch_pos.
--- these are the nodes that are definitely not linkable, there are nodes like
--- dynamicNode or snippetNode that might be linkable, depending on their
--- content. Could look into that to make this more complete, but that does not
--- feel appropriate (higher runtime), most cases should be served well by this
--- heuristic.
-local function non_linkable_node(node)
-	return vim.tbl_contains({ types.textNode, types.functionNode }, node.type)
-end
--- return whether a node is certainly (not) interactive.
--- Coincindentially, the same nodes as (non-)linkable ones, but since there is a
--- semantic difference, use separate names.
-local interactive_node = linkable_node
-local non_interactive_node = non_linkable_node
-
-local function prefer_nodes(prefer_func, reject_func)
-	return function(cmp_mid_to, cmp_mid_from, mid_node)
-		local reject_mid = reject_func(mid_node)
-		local prefer_mid = prefer_func(mid_node)
-
-		-- if we can choose which node to continue in, prefer the one that
-		-- may be linkable/interactive.
-		if cmp_mid_to == 0 and reject_mid then
-			return true, false
-		elseif cmp_mid_from == 0 and reject_mid then
-			return false, true
-		elseif (cmp_mid_to == 0 or cmp_mid_from == 0) and prefer_mid then
-			return false, false
-		else
-			return cmp_mid_to >= 0, cmp_mid_from < 0
-		end
-	end
-end
-
 -- functions for resolving conflicts, if `pos` is on the boundary of two nodes.
 -- Return whether to continue behind or before mid (in that order).
 -- At most one of those may be true, of course.
@@ -233,8 +175,6 @@ local binarysearch_preference = {
 	inside = function(cmp_mid_to, cmp_mid_from, _)
 		return cmp_mid_to > 0, cmp_mid_from < 0
 	end,
-	linkable = prefer_nodes(linkable_node, non_linkable_node),
-	interactive = prefer_nodes(interactive_node, non_interactive_node),
 }
 -- `nodes` is a list of nodes ordered by their occurrence in the buffer.
 -- `pos` is a row-column-tuble, byte-columns, and we return the node the LEFT
@@ -254,29 +194,16 @@ local binarysearch_preference = {
 --   considered inside it. If pos is on the left endpoint, it is considered to be
 --   left of the node, and likewise for the right endpoint.
 --
--- * `boundary_resolve_mode` changes how a position on the boundary of a node
--- is treated:
--- * for `"prefer_linkable/interactive"`, we assume that the nodes in `nodes` are
--- contiguous, and prefer falling into the previous/next node if `pos` is on
--- mid's boundary, and mid is not linkable/interactie.
--- This way, we are more likely to return a node that can handle a new
--- snippet/is interactive.
--- * `"prefer_outside"` makes sense when the nodes are not contiguous, and we'd
--- like to find a position between two nodes.
+-- * `boundary_resolve_mode` (one of `binarysearch_preference`) changes how a
+-- position on the boundary of a node is treated:
+-- * `inside` prefers the node itself.
+-- * `outside` makes sense when the nodes are not contiguous, and we'd like to
+-- find a position between two nodes.
 -- This mode makes sense for finding the snippet a new snippet should be
 -- inserted in, since we'd like to prefer inserting before/after a snippet, if
--- the position is ambiguous.
---
--- In general:
--- These options are useful for making this function more general: When
--- searching in the contiguous nodes of a snippet, we'd like this routine to
--- return any of them (obviously the one pos is inside/or on the border of, and
--- we'd like to prefer returning a node that can be linked), but in no case
--- fail.
--- However! when searching the top-level snippets with the intention of finding
--- the snippet/node a new snippet should be expanded inside, it seems better to
--- shift an existing snippet to the right/left than expand the new snippet
--- inside it (when the expand-point is on the boundary).
+-- the position is ambiguous: when the expand-point is on the boundary, it seems
+-- better to shift an existing snippet to the right/left than expand the new
+-- snippet inside it.
 local function binarysearch_pos(
 	nodes,
 	pos,
@@ -799,18 +726,6 @@ local function find_node_dependents(node)
 	return nodes
 end
 
-local function node_subtree_do(node, opts)
-	-- provide default-values.
-	if not opts.pre then
-		opts.pre = util.nop
-	end
-	if not opts.post then
-		opts.post = util.nop
-	end
-
-	node:subtree_do(opts)
-end
-
 local function collect_dependents(node, which, static)
 	local dependents_set = {}
 
@@ -833,7 +748,7 @@ local function collect_dependents(node, which, static)
 	end
 	if which.children then
 		-- only collects children in same snippet as node.
-		node_subtree_do(node, {
+		node:subtree_do({
 			pre = function(st_node)
 				-- don't update for self.
 				if st_node == node then
@@ -848,7 +763,7 @@ local function collect_dependents(node, which, static)
 		})
 	end
 
-	return tbl_util.set_to_list(dependents_set)
+	return vim.tbl_keys(dependents_set)
 end
 
 local function str_args(args)
@@ -1055,31 +970,40 @@ local function restore_cursor_pos_relative(node, data)
 	end
 end
 
+--- Extend the result of a `resolveExpandParams`-function by that of a function
+--- provided by the user.
+--- @param params table
+--- @param user_resolve function? accepts the remaining arguments.
+--- @return table? params nil if the snippet should not be expanded.
+local function extend_expand_params(params, user_resolve, ...)
+	if not user_resolve then
+		return params
+	end
+	local user_params = user_resolve(...)
+	return user_params and vim.tbl_deep_extend("force", params, user_params)
+		or nil
+end
+
 return {
+	extend_expand_params = extend_expand_params,
 	subsnip_init_children = subsnip_init_children,
 	init_child_positions_func = init_child_positions_func,
 	make_args_absolute = make_args_absolute,
 	wrap_args = wrap_args,
 	wrap_context = wrap_context,
-	get_nodes_between = get_nodes_between,
 	leave_nodes_between = leave_nodes_between,
 	enter_nodes_between = enter_nodes_between,
 	select_node = select_node,
-	print_dict = print_dict,
 	init_node_opts = init_node_opts,
 	snippet_extend_context = snippet_extend_context,
-	linkable_node = linkable_node,
 	binarysearch_pos = binarysearch_pos,
 	binarysearch_preference = binarysearch_preference,
 	refocus = refocus,
 	generic_extmarks_valid = generic_extmarks_valid,
 	snippettree_find_undamaged_node = snippettree_find_undamaged_node,
-	interactive_node = interactive_node,
 	root_path = root_path,
 	nodelist_adjust_rgravs = nodelist_adjust_rgravs,
-	find_node_dependents = find_node_dependents,
 	collect_dependents = collect_dependents,
-	node_subtree_do = node_subtree_do,
 	str_args = str_args,
 	store_cursor_node_relative = store_cursor_node_relative,
 	restore_cursor_pos_relative = restore_cursor_pos_relative,

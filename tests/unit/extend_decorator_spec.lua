@@ -1,5 +1,6 @@
 local ls_helpers = require("helpers")
-local exec_lua, exec = ls_helpers.exec_lua, ls_helpers.exec
+local exec_lua, exec, assert =
+	ls_helpers.exec_lua, ls_helpers.exec, ls_helpers.assert
 
 describe("luasnip.util.extend_decorator", function()
 	ls_helpers.clear()
@@ -42,6 +43,21 @@ describe("luasnip.util.extend_decorator", function()
 			ext = ed.apply(passthrough, {key = "first"}, {key = "second"})
 			return vim.deep_equal({ext({key = "override_first"})}, {{key = "custom!!"}, {key = "second"}})
 		]]))
+	end)
+
+	it("extends arguments behind omitted ones", function()
+		ls_helpers.session_setup_luasnip()
+
+		assert.eq(
+			{ "key_i", "key_f" },
+			exec_lua([[
+				local ed = ls.extend_decorator
+				return {
+					ed.apply(i, {key = "key_i"})(1).key,
+					ed.apply(f, {key = "key_f"})(function() end).key,
+				}
+			]])
+		)
 	end)
 
 	it("all default-extends are registered", function()

@@ -61,7 +61,7 @@ describe("snippets_basic", function()
 		exec_lua("ls.snip_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-			{4:Green}{5:^t}{6:ext}                                         |
+			{4:Green}{6:^text}                                         |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -104,21 +104,21 @@ describe("snippets_basic", function()
 		exec_lua("ls.snip_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-			{7:^t}{8:ext}{5:texttext}                                      |
+			{8:^text}{5:texttext}                                      |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			{4:text}{7:^t}{8:ext}{5:text}                                      |
+			{4:text}{8:^text}{5:text}                                      |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			{4:texttext}{7:^t}{8:ext}                                      |
+			{4:texttext}{8:^text}                                      |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -148,14 +148,14 @@ describe("snippets_basic", function()
 		exec_lua("ls.snip_expand(" .. snip .. ")")
 		screen:expect({
 			grid = [[
-			{7:^t}{8:ext}{5:text}                                          |
+			{8:^text}{5:text}                                          |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			{4:text}{7:^t}{8:ext}                                          |
+			{4:text}{8:^text}                                          |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})

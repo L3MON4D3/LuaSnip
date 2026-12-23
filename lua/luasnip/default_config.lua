@@ -218,4 +218,6 @@ return {
 	-- globals injected into luasnippet-files.
 	snip_env = lazy_table({}, lazy_snip_env),
 	loaders_store_source = false,
+	-- replace the functions of vim.snippet.
+	override_vim_snippet = false,
 }

@@ -5,6 +5,7 @@ local ext_util = require("luasnip.util.ext_opts")
 local events = require("luasnip.util.events")
 local key_indexer = require("luasnip.nodes.key_indexer")
 local types = require("luasnip.util.types")
+local mark = require("luasnip.util.mark").mark
 local opt_args = require("luasnip.nodes.optional_arg")
 local snippet_string = require("luasnip.nodes.util.snippet_string")
 local log = require("luasnip.util.log").new("node")
@@ -50,7 +51,6 @@ function Node:new(o, opts)
 	-- which leads to inaccurate docstrings.
 	o.visible = false
 	o.static_visible = false
-	o.old_text = {}
 	o.visited = false
 	-- override existing keys, might be necessary due to double-init from
 	-- snippetProxy, but shouldn't hurt.
@@ -78,6 +78,20 @@ function Node:put_initial(pos)
 	-- static_visible not being set.
 	util.put(self.static_text, pos)
 	self.visible = true
+end
+
+-- insert text of this node at `pos`, and create its mark.
+-- `pos` is moved behind the inserted text.
+function Node:put_initial_with_mark(pos)
+	local pos_begin = vim.deepcopy(pos)
+	self:put_initial(pos)
+
+	-- does not modify ext_opts[node.type].
+	local mark_opts = vim.tbl_extend("keep", {
+		right_gravity = false,
+		end_right_gravity = false,
+	}, self:get_passive_ext_opts())
+	self.mark = mark(pos_begin, pos, mark_opts)
 end
 
 function Node:input_enter(_, _)
@@ -113,29 +127,28 @@ function Node:jump_into(_, no_move, dry_run)
 	return self
 end
 
-function Node:jump_from(dir, no_move, dry_run)
-	self:input_leave(no_move, dry_run)
+-- the node after (dir=1) or before (dir=-1) this one in jump-order, may be nil.
+function Node:neighbour(dir)
 	if dir == 1 then
-		if self.next then
-			return self.next:jump_into(dir, no_move, dry_run)
-		else
-			return nil
-		end
+		return self.next
 	else
-		if self.prev then
-			return self.prev:jump_into(dir, no_move, dry_run)
-		else
-			return nil
-		end
+		return self.prev
 	end
 end
 
-function Node:jumpable(dir)
+-- the node a jump in direction `dir` reaches first inside of this node.
+function Node:inner_neighbour(dir)
 	if dir == 1 then
-		return self.next ~= nil
+		return self.inner_first
 	else
-		return self.prev ~= nil
+		return self.inner_last
 	end
+end
+
+function Node:jump_from(dir, no_move, dry_run)
+	self:input_leave(no_move, dry_run)
+	local neighbour = self:neighbour(dir)
+	return neighbour and neighbour:jump_into(dir, no_move, dry_run)
 end
 
 function Node:get_text()
@@ -171,10 +184,6 @@ end
 function Node:get_static_snippetstring()
 	-- if this is not overridden, get_static_text() is a multiline string.
 	return snippet_string.new(self:get_static_text())
-end
-
-function Node:set_old_text()
-	self.old_text = self:get_text()
 end
 
 function Node:exit()
@@ -343,13 +352,6 @@ function Node:find_node()
 	return nil
 end
 
-Node.ext_gravities_active = { false, true }
-
-function Node:insert_to_node_absolute(position)
-	-- this node is a leaf, just return its position
-	return self.absolute_position
-end
-
 function Node:set_dependents() end
 
 function Node:set_argnodes(dict)
@@ -421,9 +423,8 @@ end
 
 function Node:get_buf_position(opts)
 	opts = opts or {}
-	local raw = opts.raw ~= nil and opts.raw or true
 
-	if raw then
+	if vim.nonnil(opts.raw, true) then
 		return self.mark:pos_begin_end_raw()
 	else
 		return self.mark:pos_begin_end()
@@ -490,9 +491,9 @@ local function focus_node(self, lrgrav, rrgrav)
 	-- the tree-representation of the snippet.
 	-- This is dubbed "direction" because it is the direction we will search in
 	-- to find nodes on one endpoint of self.
-	for _, direction in ipairs({ -1, 1 }) do
+	for _, side in ipairs({ { -1, lrgrav }, { 1, rrgrav } }) do
+		local direction, direction_rgrav = unpack(side)
 		local self_direction_endpoint = self.mark:get_endpoint(direction)
-		local direction_rgrav = util.ternary(direction == -1, lrgrav, rrgrav)
 		local effective_direction_rgrav = direction_rgrav
 
 		-- adjust left rgrav of all nodes on path upwards to root/snippet:
@@ -598,29 +599,16 @@ function Node:extmarks_valid()
 end
 
 function Node:linkable()
-	-- linkable if insert or exitNode.
-	return vim.tbl_contains({ types.insertNode, types.exitNode }, self.type)
+	return self.type == types.insertNode or self.type == types.exitNode
 end
 function Node:interactive()
 	-- interactive if immediately inside choiceNode.
-	return vim.tbl_contains({ types.insertNode, types.exitNode }, self.type)
-		or self.choice ~= nil
+	return self:linkable() or self.choice ~= nil
 end
 function Node:leaf()
-	return vim.tbl_contains(
-		{ types.textNode, types.functionNode, types.insertNode, types.exitNode },
-		self.type
-	)
-end
-
-function Node:parent_of(node)
-	for i = 1, #self.absolute_position do
-		if self.absolute_position[i] ~= node.absolute_position[i] then
-			return false
-		end
-	end
-
-	return true
+	return self:linkable()
+		or self.type == types.textNode
+		or self.type == types.functionNode
 end
 
 -- self has to be visible/in the buffer.
@@ -657,7 +645,6 @@ end
 
 function Node:subtree_do(opts)
 	opts.pre(self)
-	opts.post(self)
 end
 
 function Node:get_snippet()

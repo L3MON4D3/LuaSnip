@@ -1,5 +1,4 @@
 local session = require("luasnip.session")
-local util = require("luasnip.util.util")
 
 ---@class LuaSnip.Mark
 local Mark = {}
@@ -11,21 +10,25 @@ function Mark:new(o)
 	return o
 end
 
+local function set_extmark(pos_begin, pos_end, opts)
+	return vim.api.nvim_buf_set_extmark(
+		0,
+		session.ns_id,
+		pos_begin[1],
+		pos_begin[2],
+		-- override end_* in opts.
+		vim.tbl_extend(
+			"force",
+			opts,
+			{ end_row = pos_end[1], end_col = pos_end[2] }
+		)
+	)
+end
+
 -- opts just like in nvim_buf_set_extmark.
 local function mark(pos_begin, pos_end, opts)
 	return Mark:new({
-		id = vim.api.nvim_buf_set_extmark(
-			0,
-			session.ns_id,
-			pos_begin[1],
-			pos_begin[2],
-			-- override end_* in opts.
-			vim.tbl_extend(
-				"force",
-				opts,
-				{ end_line = pos_end[1], end_col = pos_end[2] }
-			)
-		),
+		id = set_extmark(pos_begin, pos_end, opts),
 		-- store opts here, can't be queried using nvim_buf_get_extmark_by_id.
 		opts = opts,
 	})
@@ -34,41 +37,12 @@ end
 local function bytecol_to_utfcol(pos)
 	local line = vim.api.nvim_buf_get_lines(0, pos[1], pos[1] + 1, false)
 	-- line[1]: get_lines returns table.
-	return { pos[1], util.str_utf32index(line[1] or "", pos[2]) }
+	return { pos[1], vim.str_utfindex(line[1] or "", "utf-32", pos[2]) }
 end
 
 function Mark:pos_begin_end()
-	local mark_info = vim.api.nvim_buf_get_extmark_by_id(
-		0,
-		session.ns_id,
-		self.id,
-		{ details = true }
-	)
-
-	return bytecol_to_utfcol({ mark_info[1], mark_info[2] }),
-		bytecol_to_utfcol({ mark_info[3].end_row, mark_info[3].end_col })
-end
-
-function Mark:pos_begin()
-	local mark_info = vim.api.nvim_buf_get_extmark_by_id(
-		0,
-		session.ns_id,
-		self.id,
-		{ details = false }
-	)
-
-	return bytecol_to_utfcol({ mark_info[1], mark_info[2] })
-end
-
-function Mark:pos_end()
-	local mark_info = vim.api.nvim_buf_get_extmark_by_id(
-		0,
-		session.ns_id,
-		self.id,
-		{ details = true }
-	)
-
-	return bytecol_to_utfcol({ mark_info[3].end_row, mark_info[3].end_col })
+	local pos_begin, pos_end = self:pos_begin_end_raw()
+	return bytecol_to_utfcol(pos_begin), bytecol_to_utfcol(pos_end)
 end
 
 function Mark:pos_begin_end_raw()
@@ -85,45 +59,20 @@ function Mark:pos_begin_end_raw()
 end
 
 function Mark:pos_begin_raw()
-	local mark_info = vim.api.nvim_buf_get_extmark_by_id(
-		0,
-		session.ns_id,
-		self.id,
-		{ details = false }
-	)
-	return { mark_info[1], mark_info[2] }
+	return vim.api.nvim_buf_get_extmark_by_id(0, session.ns_id, self.id, {})
+end
+
+-- returns a copy of `opts`, with the rgravs of this mark.
+function Mark:with_own_rgravs(opts)
+	return vim.tbl_extend("force", opts, {
+		right_gravity = self.opts.right_gravity,
+		end_right_gravity = self.opts.end_right_gravity,
+	})
 end
 
 function Mark:copy_pos_gravs(opts)
 	local pos_beg, pos_end = self:pos_begin_end_raw()
-	opts.right_gravity = self.opts.right_gravity
-	opts.end_right_gravity = self.opts.end_right_gravity
-	return mark(pos_beg, pos_end, opts)
-end
-
--- opts just like in nvim_buf_set_extmark.
--- opts as first arg bcs. pos are pretty likely to stay the same.
-function Mark:update(opts, pos_begin, pos_end)
-	-- if one is changed, the other is likely as well.
-	if not pos_begin then
-		pos_begin = old_pos_begin
-		if not pos_end then
-			pos_end = old_pos_end
-		end
-	end
-	-- override with new.
-	self.opts = vim.tbl_extend("force", self.opts, opts)
-	vim.api.nvim_buf_set_extmark(
-		0,
-		session.ns_id,
-		pos_begin[1],
-		pos_begin[2],
-		vim.tbl_extend(
-			"force",
-			self.opts,
-			{ id = self.id, end_line = pos_end[1], end_col = pos_end[2] }
-		)
-	)
+	return mark(pos_beg, pos_end, self:with_own_rgravs(opts))
 end
 
 function Mark:set_opts(opts)
@@ -133,17 +82,7 @@ function Mark:set_opts(opts)
 	self.opts = opts
 	-- set new extmark, current behaviour for updating seems inconsistent,
 	-- eg. gravs are reset, deco is kept.
-	self.id = vim.api.nvim_buf_set_extmark(
-		0,
-		session.ns_id,
-		pos_begin[1],
-		pos_begin[2],
-		vim.tbl_extend(
-			"force",
-			opts,
-			{ end_line = pos_end[1], end_col = pos_end[2] }
-		)
-	)
+	self.id = set_extmark(pos_begin, pos_end, opts)
 end
 
 function Mark:set_rgravs(rgrav_left, rgrav_right)
@@ -168,17 +107,10 @@ end
 
 function Mark:set_rgrav(which, rgrav)
 	if which == -1 then
-		if self.opts.right_gravity == rgrav then
-			return
-		end
-		self.opts.right_gravity = rgrav
+		self:set_rgravs(rgrav, self.opts.end_right_gravity)
 	else
-		if self.opts.end_right_gravity == rgrav then
-			return
-		end
-		self.opts.end_right_gravity = rgrav
+		self:set_rgravs(self.opts.right_gravity, rgrav)
 	end
-	self:set_opts(self.opts)
 end
 
 function Mark:get_endpoint(which)
@@ -193,10 +125,7 @@ end
 
 -- change all opts except rgravs.
 function Mark:update_opts(opts)
-	local opts_cp = vim.deepcopy(opts)
-	opts_cp.right_gravity = self.opts.right_gravity
-	opts_cp.end_right_gravity = self.opts.end_right_gravity
-	self:set_opts(opts_cp)
+	self:set_opts(self:with_own_rgravs(opts))
 end
 
 -- invalidate this mark object only, leave the underlying extmark alone.

@@ -234,7 +234,7 @@ describe("snippets_basic", function()
 		exec_lua("ls.jump(-1)")
 		screen:expect({
 			grid = [[
-			a[^a{3:[]ab}]ab                                        |
+			a[{3:^a[]ab}]ab                                        |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			unchanged = true,
@@ -254,7 +254,7 @@ describe("snippets_basic", function()
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			a[^a{3:[]ab}]ab                                        |
+			a[{3:^a[]ab}]ab                                        |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -394,7 +394,7 @@ describe("snippets_basic", function()
 			exec_lua("ls.jump(-1)")
 			screen:expect({
 				grid = [[
-			a[^a{3:[]ab}]ab                                        |
+			a[{3:^a[]ab}]ab                                        |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 				unchanged = true,
@@ -450,7 +450,7 @@ describe("snippets_basic", function()
 			exec_lua("ls.jump(1)")
 			screen:expect({
 				grid = [[
-			a[^a{3:[]ab}]ab                                        |
+			a[{3:^a[]ab}]ab                                        |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 				unchanged = true,
@@ -651,6 +651,22 @@ describe("snippets_basic", function()
 			)
 		end
 	)
+
+	it("regTrig determines whether the trigger is a pattern", function()
+		assert.eq(
+			{ false, false, true },
+			exec_lua([[
+				local function matches(context)
+					return s(context, { t"" }):matches("abc") ~= nil
+				end
+				return {
+					matches({ trig = "a.c" }),
+					matches({ trig = "a.c", regTrig = false }),
+					matches({ trig = "a.c", regTrig = true }),
+				}
+			]])
+		)
+	end)
 
 	it(
 		"wordTrig, regTrig, hidden, name, description, docstring work and default correctly",
@@ -896,14 +912,14 @@ describe("snippets_basic", function()
 		exec_lua("ls.jump(-1)")
 		screen:expect({
 			grid = [[
-			aa^d{3:d}ccee                                          |
+			aa{3:^dd}ccee                                          |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
 		exec_lua("ls.jump(-1)")
 		screen:expect({
 			grid = [[
-			aadd^c{3:c}ee                                          |
+			aadd{3:^cc}ee                                          |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -918,14 +934,14 @@ describe("snippets_basic", function()
 		exec_lua("ls.jump(-1)")
 		screen:expect({
 			grid = [[
-			^a{3:a}bbddccee                                        |
+			{3:^aa}bbddccee                                        |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			aa^b{3:b}ddccee                                        |
+			aa{3:^bb}ddccee                                        |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -997,28 +1013,28 @@ describe("snippets_basic", function()
 			exec_lua("ls.jump(-1)")
 			exec_lua("ls.jump(-1)")
 			screen:expect([[
-				shifts dNode? ^a{3:lso shifts dNode }dNode2 dNode1 refr|
+				shifts dNode? {3:^also shifts dNode }dNode2 dNode1 refr|
 				esh dNode                                         |
 				{2:-- SELECT --}                                      |]])
 
 			exec_lua("ls.jump(1)")
 			screen:expect([[
-				shifts dNode? also shifts dNode dNode2 ^d{3:Node1 }refr|
+				shifts dNode? also shifts dNode dNode2 {3:^dNode1 }refr|
 				esh dNode                                         |
 				{2:-- SELECT --}                                      |]])
 			exec_lua("ls.jump(1)")
 			screen:expect([[
-				shifts dNode? also shifts dNode ^d{3:Node2 }dNode1 refr|
+				shifts dNode? also shifts dNode {3:^dNode2 }dNode1 refr|
 				esh dNode                                         |
 				{2:-- SELECT --}                                      |]])
 			exec_lua("ls.jump(1)")
 			screen:expect([[
-				shifts dNode? also shifts dNode dNode2 dNode1 ^r{3:efr}|
+				shifts dNode? also shifts dNode dNode2 dNode1 {3:^refr}|
 				{3:esh dNode }                                        |
 				{2:-- SELECT --}                                      |]])
 			exec_lua("ls.jump(1)")
 			screen:expect([[
-				^s{3:hifts dNode? }also shifts dNode dNode2 dNode1 refr|
+				{3:^shifts dNode? }also shifts dNode dNode2 dNode1 refr|
 				esh dNode                                         |
 				{2:-- SELECT --}                                      |]])
 			exec_lua("ls.jump(1)")
@@ -1311,7 +1327,7 @@ describe("snippets_basic", function()
 		exec_lua("ls.jump(1)")
 		screen:expect({
 			grid = [[
-			( 0-( ^0{3:-text} )text )                              |
+			( 0-( {3:^0-text} )text )                              |
 			                                                  |
 			{2:-- SELECT --}                                      |]],
 		})
@@ -1333,7 +1349,7 @@ describe("snippets_basic", function()
 			exec_lua("ls.expand()")
 			screen:expect({
 				grid = [[
-			( ^1 )0                                            |
+			( {3:^1} )0                                            |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})
@@ -1341,7 +1357,7 @@ describe("snippets_basic", function()
 			exec_lua("ls.expand()")
 			screen:expect({
 				grid = [[
-			( ( ^1 )0 )0                                       |
+			( ( {3:^1} )0 )0                                       |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})
@@ -1353,7 +1369,7 @@ describe("snippets_basic", function()
 			exec_lua("ls.jump(1) ls.jump(1) ls.jump(-1)")
 			screen:expect({
 				grid = [[
-			( ( 1 )0 )^0                                       |
+			( ( 1 )0 ){3:^0}                                       |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})
@@ -1373,7 +1389,7 @@ describe("snippets_basic", function()
 		exec_lua("ls.expand()")
 		screen:expect({
 			grid = [[
-			( ^1 )0                                            |
+			( {3:^1} )0                                            |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -1382,7 +1398,7 @@ describe("snippets_basic", function()
 		exec_lua("ls.expand()")
 		screen:expect({
 			grid = [[
-			( ( ^1 )0 )0                                       |
+			( ( {3:^1} )0 )0                                       |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -1393,7 +1409,7 @@ describe("snippets_basic", function()
 		exec_lua("ls.jump(1) ls.jump(1) ls.jump(-1)")
 		screen:expect({
 			grid = [[
-			( ^({3: 1 )0} )0                                       |
+			( {3:^( 1 )0} )0                                       |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -1444,7 +1460,7 @@ describe("snippets_basic", function()
 		exec_lua([[ls.jump(1)]])
 		screen:expect({
 			grid = [[
-			a^b{3:cccdddd}bcccdddda                                |
+			a{3:^bcccdddd}bcccdddda                                |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -1452,7 +1468,7 @@ describe("snippets_basic", function()
 		exec_lua([[ls.jump(1)]])
 		screen:expect({
 			grid = [[
-			ab^c{3:ccdddd}bcccdddda                                |
+			ab{3:^cccdddd}bcccdddda                                |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -1486,7 +1502,7 @@ describe("snippets_basic", function()
 		exec_lua([[ls.jump(-1)]])
 		screen:expect({
 			grid = [[
-			$^\{3:rightarrow s}$                                   |
+			${3:^\rightarrow s}$                                   |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 		})
@@ -1679,5 +1695,55 @@ describe("snippets_basic", function()
 		)
 		assert.is_true(not ok)
 		assert.non_nil(err:match("Node at position 1 is already initialized"))
+	end)
+
+	it("get_pattern_expand_helper expands the pattern of a trigger.", function()
+		-- used by completion-plugins.
+		assert.eq(
+			{ "a%d+b.c", "axb.c", 0 },
+			exec_lua([[
+				local snip = s({ trig = "a%d+b(.)c", regTrig = true }, { t"x" })
+				ls.snip_expand(snip:get_pattern_expand_helper())
+				local expanded = vim.api.nvim_get_current_line()
+
+				vim.api.nvim_buf_set_text(0, 0, 1, 0, 4, {"x"})
+				ls.jump(1)
+				ls.jump(1)
+				-- the helper is removed as soon as $0 is reached.
+				vim.wait(1000, function()
+					return not ls.get_active_snip()
+				end)
+				return {
+					expanded,
+					vim.api.nvim_get_current_line(),
+					ls.get_active_snip() and 1 or 0
+				}
+			]])
+		)
+	end)
+
+	it("jsregexp is only searched when it is needed, and only once.", function()
+		assert.eq(
+			{ 0, 1 },
+			exec_lua([[
+				-- not available in this test.
+				local searched = 0
+				local old_require = require
+				require = function(modulename)
+					if modulename == "jsregexp" then
+						searched = searched + 1
+					end
+					return old_require(modulename)
+				end
+
+				ls.add_snippets("all", { s("plain", { t"x" }) })
+				local before = searched
+				for _ = 1, 3 do
+					s({ trig = "a+", trigEngine = "ecma" }, { t"x" })
+					ls.parser.parse_snippet("a", "$1 ${1/a/b/}")
+				end
+				return { before, searched }
+			]])
+		)
 	end)
 end)

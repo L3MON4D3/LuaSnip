@@ -1,36 +1,8 @@
 TEST_FILE?=$(realpath tests)
 
-NVIM_PATH=deps/nvim_multiversion
-# relative to ${NVIM_PATH} and relative to this makefile.
-NVIM_MASTER_PATH_REL=worktree_master
-NVIM_0.9_PATH_REL=worktree_0.9
-NVIM_0.12_PATH_REL=worktree_0.12
-NVIM_MASTER_PATH=${NVIM_PATH}/${NVIM_MASTER_PATH_REL}
-NVIM_0.9_PATH=${NVIM_PATH}/${NVIM_0.9_PATH_REL}
-NVIM_0.12_PATH=${NVIM_PATH}/${NVIM_0.12_PATH_REL}
-
-# directory as target.
-${NVIM_PATH}:
-# fetch current master and 0.9.0 (the minimum version for treesitter-postfix to
-# work).
-	git clone --bare --depth 1 https://github.com/neovim/neovim ${NVIM_PATH};
-	git -C ${NVIM_PATH} fetch --depth 1 origin tag v0.9.0;
-	git -C ${NVIM_PATH} fetch --depth 1 origin tag v0.12.0;
-# create one worktree for master, and one for 0.9.
-# The rationale behind this is that switching from 0.9 to master (and
-# vice-versa) requires a `make distclean`, and full clean build, which takes
-# a lot of time.
-# The most straightforward solution seems to be too keep two worktrees, one
-# for master, and one for 0.9 which are used for the respective builds/tests.
-	git -C ${NVIM_PATH} worktree add ${NVIM_MASTER_PATH_REL} master;
-	git -C ${NVIM_PATH} worktree add ${NVIM_0.9_PATH_REL} v0.9.0;
-	git -C ${NVIM_PATH} worktree add ${NVIM_0.12_PATH_REL} v0.12.0;
-
-# |: don't update `nvim` if `${NVIM_PATH}` is changed.
-nvim: | ${NVIM_PATH}
-# only update master
-	git -C ${NVIM_MASTER_PATH} fetch origin master --depth 1;
-	git -C ${NVIM_MASTER_PATH} checkout FETCH_HEAD;
+# the minimum supported version, and the current development-version.
+NVIM_013_TAG=v0.13.0
+NVIM_NIGHTLY_TAG=nightly
 
 # Windows: when Git is installed but %GIT%/bin is not in PATH
 WIN_GIT_SHELL:=C:/Program\ Files/Git/bin/sh.exe
@@ -128,37 +100,21 @@ uninstall_jsregexp:
 	rm -f "$(PROJECT_ROOT)/deps/luasnip-jsregexp.so";
 	rm -f "$(PROJECT_ROOT)/lua/luasnip-jsregexp.lua";
 
-TEST_09?=true
-TEST_012?=true
-TEST_MASTER?=true
-PREVENT_LUA_PATH_LEAK?=true
+TEST_013?=true
+TEST_NIGHTLY?=true
 # Expects to be run from repo-location (eg. via `make -C path/to/luasnip`).
-test: nvim install_jsregexp
-# unset PATH and CPATH to prevent system-env leaking into the neovim-build,
-# add our helper-functions to lpath.
+test: install_jsregexp
+# unset LUA_PATH and LUA_CPATH to prevent system-env leaking into the tests.
 # exit as soon as an error occurs.
-# For some Reason, on 0.9.0, `make functionaltest` has to be preceded by a regular make for doc to build.
-# In the TEST_012 branch, the TEST_FILE has to be set to a relative path
-# because it resolves absolute paths incorrectly/not how we want here.
-# So, set it as the tests expect in a subshell.
-	if ${PREVENT_LUA_PATH_LEAK}; then unset LUA_PATH LUA_CPATH; fi; \
+	unset LUA_PATH LUA_CPATH; \
 	export LUASNIP_SOURCE=$(PROJECT_ROOT); \
 	export JSREGEXP010_ABS_PATH=$(JSREGEXP010_PATH); \
 	export JSREGEXP005_ABS_PATH=$(JSREGEXP005_PATH); \
 	export JSREGEXP006_ABS_PATH=$(JSREGEXP006_PATH); \
 	export TEST_FILE=$(realpath ${TEST_FILE}); \
-	export BUSTED_ARGS=--lpath=$(PROJECT_ROOT)/tests/?.lua; \
-	export LUASNIP_OVERRIDE_LOGPATH=$(PROJECT_ROOT); \
 	set -e; \
-	if ${TEST_09}; then "$(MAKE)" -C ${NVIM_0.9_PATH} -j; "$(MAKE)" -C ${NVIM_0.9_PATH} functionaltest -j; fi; \
-	if ${TEST_012}; then "$(MAKE)" -C ${NVIM_0.12_PATH} -j; (TEST_FILE=../../$(shell realpath --relative-to=${NVIM_0.12_PATH} ${TEST_FILE}) "$(MAKE)" -C ${NVIM_0.12_PATH} functionaltest -j); fi; \
-	if ${TEST_MASTER}; then unset BUSTED_ARGS; "$(MAKE)" -C ${NVIM_MASTER_PATH} -j; ./tests/test_master.sh; fi;
-
-test_nix: nvim install_jsregexp
-	set -e; \
-	if ${TEST_09}; then nix develop .#test_nvim_09 -c make test; fi; \
-	if ${TEST_012}; then nix develop .#test_nvim_012 -c make test; fi; \
-	if ${TEST_MASTER}; then nix develop .#test_nvim_master -c make test; fi;
+	if ${TEST_013}; then ./tests/run.sh ${NVIM_013_TAG}; fi; \
+	if ${TEST_NIGHTLY}; then ./tests/run.sh ${NVIM_NIGHTLY_TAG}; fi;
 
 spellcheck:
 # grabbed from word-warden.
@@ -182,7 +138,7 @@ doc:
 # solution because indentation is identical for lists.
 	emmylua_doc_cli -f json -i lua/luasnip/ -o ./;
 	luals-mdgen data/DOC-template.md DOC.md --width 80 --mode vimdoc;
-	panvimdoc --project-name luasnip --input-file DOC.md --vim-version "NeoVim 0.9-0.11" --doc-mapping true;
+	panvimdoc --project-name luasnip --input-file DOC.md --vim-version "NeoVim 0.13" --doc-mapping true;
 	nvim --clean -es +"helptags doc | exit";
 # again, this time without vimdoc, overwrite previous DOC.md.
 	luals-mdgen data/DOC-template.md DOC.md --width 100;

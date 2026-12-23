@@ -3183,8 +3183,8 @@ and then (if there are multiple) the associated file to edit.
   `true` -> filetype will be listed, `false` -> not listed.
   Accepts all filetypes by default.
 * `format`: `fn(file:string, source_name:string) -> string|nil`  
-  `file` is simply the path to the file, `source_name` is one of `"lua"`,
-  `"snipmate"` or `"vscode"`.  
+  `file` is simply the path to the file (with `/` as separator on all
+  platforms), `source_name` is one of `"lua"`, `"snipmate"` or `"vscode"`.  
   If a string is returned, it is used as the title of the item, `nil` on the
   other hand will filter out this item.  
   The default simply replaces some long strings (packer-path and config-path)
@@ -3210,7 +3210,7 @@ and then (if there are multiple) the associated file to edit.
 	<!-- panvimdoc-ignore-end -->
 
 * `edit`: `fn(file:string)` This function is supposed to open the file for
-  editing. The default is a simple `vim.cmd("edit " .. file)` (replace the
+  editing. The default edits the file in the current window (replace the
   current buffer), but one could open the file in a split, a tab, or a floating
   window, for example.
 * `extend`: `fn(ft:string, ft_paths:string[]) -> (string,string)[]`  
@@ -3656,17 +3656,16 @@ what's going on in general. If something does not work as expected, taking a
 look at the log (and potentially increasing the log level) might give some good
 hints towards what is going wrong.  
 
-The log is stored in `<vim.fn.stdpath("log")>/luasnip.log`
-(`<vim.fn.stdpath("cache")>/luasnip.log` for Neovim versions where
-`stdpath("log")` does not exist), and can be opened by calling `ls.log.open()`. You can get the log path through `ls.log.log_location()`.
+The log is stored in `<vim.fn.stdpath("log")>/luasnip.log`, and can be opened by
+calling `ls.log.open()`. You can get the log path through
+`ls.log.log_location()`. The file is only created once there is something to
+log.
 The log level (granularity of reported events) can be adjusted by calling
-`ls.log.set_loglevel("error"|"warn"|"info"|"debug")`. `"debug"` has the highest
-granularity, `"error"` the lowest, the default is `"warn"`.
+`ls.log.set_loglevel("error"|"warn"|"info"|"debug"|"none")`. `"debug"` has the
+highest granularity, `"error"` the lowest, the default is `"warn"`. `"none"`
+disables logging.
 You can also adjust the datetime formatting through the `ls.log.time_fmt` variable. By default, it uses the `'%X'` formatting, which results in the full time (hour, minutes and seconds) being shown.
 
-Once this log grows too large (10MiB, currently not adjustable), it will be
-renamed to `luasnip.log.old`, and a new, empty log created in its place. If
-there already exists a `luasnip.log.old`, it will be deleted.
 
 `ls.log.ping()` can be used to verify the log is working correctly: it will
 print a short message to the log.
@@ -3782,7 +3781,7 @@ These are the settings you can provide to `luasnip.setup()`:
   (behavior more similar to VSCode), check
   [here](https://github.com/L3MON4D3/LuaSnip/wiki/Nice-Configs#imitate-vscodes-behaviour-for-nested-placeholders)
 - `ft_func`: Source of possible filetypes for snippets. Defaults to a function,
-  which returns `vim.split(vim.bo.filetype, ".", true)`, but check
+  which returns `vim.split(vim.bo.filetype, ".", { plain = true })`, but check
   [filetype_functions](lua/luasnip/extras/filetype_functions.lua) or the
   [Extras-Filetype-Functions](#filetype-functions)-section for more options.
 - `load_ft_func`: Function to determine which filetypes belong to a given
@@ -3813,6 +3812,12 @@ These are the settings you can provide to `luasnip.setup()`:
   Enabling this means that the definition of any snippet can be jumped to via
   [Extras-Snippet-Location](#snippet-location), but also entails slightly
   increased memory consumption (and load-time, but it's not really noticeable).
+- `override_vim_snippet`, boolean, disabled by default. If enabled, the functions
+  `expand`, `active`, `jump` and `stop` of Neovim's built-in `vim.snippet` are
+  replaced with their LuaSnip-equivalents.  
+  This means that everything that uses `vim.snippet` will use LuaSnip instead,
+  most notably completion via `vim.lsp.completion` and the default mappings,
+  which use `<Tab>` and `<S-Tab>` to jump inside an active snippet.
 
 # Troubleshooting
 

@@ -1,32 +1,27 @@
 local Source = require("luasnip.session.snippet_collection.source")
-local util = require("luasnip.util.util")
-
--- stylua: ignore
-local tsquery_parse =
-	(vim.treesitter.query and vim.treesitter.query.parse)
-	and vim.treesitter.query.parse
-	or vim.treesitter.parse_query
+local session = require("luasnip.session")
 
 local M = {}
 
 -- return: 4-tuple, {start_line, start_col, end_line, end_col}, range of
 -- function-call.
 local function lua_find_function_call_node_at(bufnr, line)
-	local parser, err =
-		require("luasnip.extras._treesitter").get_parser(bufnr, "lua")
+	local parser, err = vim.treesitter.get_parser(bufnr, "lua")
 	if not parser then
 		error("Error while getting parser: " .. err)
 	end
 
 	local root = parser:parse()[1]:root()
-	local query = tsquery_parse("lua", [[(function_call) @f_call]])
+	local query = vim.treesitter.query.parse("lua", [[(function_call) @f_call]])
 	for _, node, _ in query:iter_captures(root, bufnr, line, line + 300) do
 		if node:range() == line then
 			return { node:range() }
 		end
 	end
 	error(
-		"Query for `(function_call)` starting at line %s did not yield a result."
+		("Query for `(function_call)` starting at line %s did not yield a result."):format(
+			line
+		)
 	)
 end
 
@@ -36,29 +31,19 @@ local function range_highlight(line_start, line_end, hl_duration_ms)
 	vim.api.nvim_win_set_cursor(0, { line_start, 0 })
 
 	if hl_duration_ms > 0 then
-		local hl_buf = vim.api.nvim_get_current_buf()
-
-		-- highlight snippet for 1000ms
-		local id = vim.api.nvim_buf_set_extmark(
-			hl_buf,
-			ls.session.ns_id,
-			line_start - 1,
+		vim.hl.range(
 			0,
-			{
-				-- one line below, at col 0 => entire last line is highlighted.
-				end_row = line_end - 1 + 1,
-				hl_group = "Visual",
-			}
+			session.ns_id,
+			"Visual",
+			{ line_start - 1, 0 },
+			{ line_end - 1, 0 },
+			{ regtype = "V", timeout = hl_duration_ms }
 		)
-		vim.defer_fn(function()
-			vim.api.nvim_buf_del_extmark(hl_buf, ls.session.ns_id, id)
-		end, hl_duration_ms)
 	end
 end
 
 local function json_find_snippet_definition(bufnr, filetype, snippet_name)
-	local parser, err =
-		require("luasnip.extras._treesitter").get_parser(bufnr, filetype)
+	local parser, err = vim.treesitter.get_parser(bufnr, filetype)
 	if not parser then
 		error("Error while getting parser: " .. err)
 	end
@@ -66,21 +51,21 @@ local function json_find_snippet_definition(bufnr, filetype, snippet_name)
 	local root = parser:parse()[1]:root()
 	-- don't want to pass through whether this file is json or jsonc, just use
 	-- parser-language.
-	local query = tsquery_parse(
-		parser:lang(),
-		([[
-		(pair
-		  key: (string (string_content) @key (#eq? @key "%s"))
-		) @snippet
-	]]):format(snippet_name)
-	)
-	for id, node, _ in query:iter_captures(root, bufnr) do
-		if
-			query.captures[id] == "snippet"
-			and node:parent():parent() == root
-		then
-			-- return first match.
-			return { node:range() }
+	local query =
+		vim.treesitter.query.parse(parser:lang(), [[(pair key: (string) @key)]])
+	for _, key_node, _ in query:iter_captures(root, bufnr) do
+		local pair_node = key_node:parent()
+		-- only consider keys of the top-level object.
+		if pair_node:parent():parent() == root then
+			-- the text of the node is a valid json-string.
+			local ok, key = pcall(
+				vim.json.decode,
+				vim.treesitter.get_node_text(key_node, bufnr)
+			)
+			if ok and key == snippet_name then
+				-- return first match.
+				return { pair_node:range() }
+			end
 		end
 	end
 
@@ -92,7 +77,7 @@ local function json_find_snippet_definition(bufnr, filetype, snippet_name)
 end
 
 local function win_edit(file)
-	vim.api.nvim_command(":e " .. file)
+	vim.cmd.edit(vim.fn.fnameescape(file))
 end
 
 function M.jump_to_snippet(snip, opts)
@@ -116,11 +101,8 @@ function M.jump_to_snippet(snip, opts)
 	end
 
 	local fcall_range
-	local ft = util.ternary(
-		vim.bo[0].filetype ~= "",
-		vim.bo[0].filetype,
-		vim.api.nvim_buf_get_name(0):match("%.([^%.]+)$")
-	)
+	local ft = vim.bo.filetype ~= "" and vim.bo.filetype
+		or vim.fs.ext(vim.api.nvim_buf_get_name(0))
 	if ft == "lua" then
 		if source.line then
 			-- in lua-file, can get region of definition via treesitter.
@@ -178,8 +160,7 @@ function M.jump_to_snippet(snip, opts)
 end
 
 function M.jump_to_active_snippet(opts)
-	local active_node =
-		require("luasnip.session").current_nodes[vim.api.nvim_get_current_buf()]
+	local active_node = session.get_current_node()
 	if not active_node then
 		print("No active snippet.")
 		return

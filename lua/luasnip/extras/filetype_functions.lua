@@ -1,18 +1,14 @@
 local function fts_from_ts_lang(lang)
-	local fts = {}
-	-- In case of someone using nvim <= 0.9
-	if vim.treesitter.language and vim.treesitter.language.get_filetypes then
-		fts = vim.treesitter.language.get_filetypes(lang)
-	end
+	local fts = vim.treesitter.language.get_filetypes(lang)
 	-- Keep lang as part of the result, for backward compatibility.
-	-- If lang is already part of fts, one entry will be removed by deduplicate
+	-- If lang is already part of fts, one entry will be removed as duplicate
 	-- in get_snippet_filetypes().
 	table.insert(fts, lang)
 	return fts
 end
 
 local function from_cursor_pos()
-	local parser = require("luasnip.extras._treesitter").get_parser()
+	local parser = vim.treesitter.get_parser()
 
 	if parser then
 		local cursor = require("luasnip.util.util").get_cursor_0ind()
@@ -32,7 +28,7 @@ local function from_cursor_pos()
 end
 
 local function from_filetype()
-	return vim.split(vim.bo.filetype, ".", { plain = true, trimemtpy = false })
+	return vim.split(vim.bo.filetype, ".", { plain = true })
 end
 
 -- NOTE: Beware that the resulting filetypes may differ from the ones in `vim.bo.filetype`. (for
@@ -50,7 +46,7 @@ local function from_filetype_load(bufnr)
 	return vim.split(
 		vim.api.nvim_get_option_value("filetype", { buf = bufnr }),
 		".",
-		true
+		{ plain = true }
 	)
 end
 
@@ -71,14 +67,8 @@ local function extend_load_ft(extend_fts)
 	end
 
 	return function(bufnr)
-		local fts = vim.split(
-			vim.api.nvim_get_option_value("filetype", { buf = bufnr }),
-			".",
-			true
-		)
 		local res = {}
-
-		for _, ft in ipairs(fts) do
+		for _, ft in ipairs(from_filetype_load(bufnr)) do
 			vim.list_extend(res, extend_fts[ft])
 		end
 

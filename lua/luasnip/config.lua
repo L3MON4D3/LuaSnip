@@ -9,8 +9,7 @@ local function set_snip_env(target_conf_defaults, user_config)
 	end
 
 	-- either "set" or "extend", make sure it does not appear in the final snip_env.
-	local snip_env_behaviour = user_config.snip_env.__snip_env_behaviour ~= nil
-			and user_config.snip_env.__snip_env_behaviour
+	local snip_env_behaviour = user_config.snip_env.__snip_env_behaviour
 		or "extend"
 	assert(
 		snip_env_behaviour == "set" or snip_env_behaviour == "extend",
@@ -62,7 +61,7 @@ c = {
 			conf.link_children = user_config.history
 
 			-- unset key to prevent handling twice.
-			conf.history = nil
+			user_config.history = nil
 		end
 
 		if user_config.store_selection_keys ~= nil then
@@ -112,16 +111,15 @@ c = {
 		if session.config.region_check_events ~= nil then
 			ls_autocmd(session.config.region_check_events, function()
 				require("luasnip").exit_out_of_region(
-					require("luasnip").session.current_nodes[vim.api.nvim_get_current_buf()]
+					session.get_current_node()
 				)
 			end)
 		end
-		-- Remove buffers' nodes on deletion+wipeout.
+		-- Remove buffers' nodes and snippets on deletion+wipeout.
 		ls_autocmd({ "BufDelete", "BufWipeout" }, function(event)
-			local current_nodes = require("luasnip").session.current_nodes
-			if current_nodes then
-				current_nodes[event.buf] = nil
-			end
+			session.current_nodes[event.buf] = nil
+			session.active_choice_nodes[event.buf] = nil
+			session.snippet_roots[event.buf] = nil
 		end)
 		if session.config.enable_autosnippets then
 			ls_autocmd("InsertCharPre", function()
@@ -131,13 +129,19 @@ c = {
 			end)
 		end
 
+		local vim_snippet = require("luasnip.util.vim_snippet")
+		if session.config.override_vim_snippet then
+			vim_snippet.enable()
+		else
+			vim_snippet.disable()
+		end
+
 		if session.config.cut_selection_keys then
-			vim.cmd(
-				string.format(
-					[[xnoremap <silent>  %s  %s]],
-					session.config.cut_selection_keys,
-					require("luasnip.util.select").cut_keys
-				)
+			vim.keymap.set(
+				"x",
+				session.config.cut_selection_keys,
+				require("luasnip.util.select").cut_keys,
+				{ silent = true, desc = "LuaSnip: Cut and store the selection" }
 			)
 		end
 	end,

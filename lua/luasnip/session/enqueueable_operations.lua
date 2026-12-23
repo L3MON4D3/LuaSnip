@@ -27,9 +27,11 @@ function M.clean_invalidated()
 	if not clean_enqueued then
 		vim.schedule(function()
 			snippet_collection.clean_invalidated({ inv_limit = 100 })
+			clean_enqueued = false
 		end)
+
+		clean_enqueued = true
 	end
-	clean_enqueued = true
 end
 
 return M

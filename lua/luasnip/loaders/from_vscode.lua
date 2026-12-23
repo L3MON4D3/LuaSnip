@@ -1,8 +1,7 @@
-local util = require("luasnip.util.util")
 local loader_util = require("luasnip.loaders.util")
-local Path = require("luasnip.util.path")
+local collection_loader = require("luasnip.loaders.collection_loader")
 local log = require("luasnip.util.log").new("vscode-loader")
-local autotable = require("luasnip.util.auto_table").autotable
+local table_of_tables = require("luasnip.util.table").table_of_tables
 local path_watcher = require("luasnip.loaders.fs_watchers").path
 local Data = require("luasnip.loaders.data")
 local session = require("luasnip.session")
@@ -25,29 +24,28 @@ local sp = require("luasnip.util.extend_decorator").apply(
 )
 
 local json_decoders = {
-	json = util.json_decode,
+	json = vim.json.decode,
 	jsonc = require("luasnip.util.jsonc").decode,
 	["code-snippets"] = require("luasnip.util.jsonc").decode,
 }
 
 local function read_json(fname)
-	local data_ok, data = pcall(Path.read_file, fname)
+	local data_ok, data = pcall(vim.fn.readblob, fname)
 	if not data_ok then
 		log.error("Could not read file %s", fname)
 		return nil
 	end
 
-	local fname_extension = Path.extension(fname)
-	if json_decoders[fname_extension] == nil then
+	local decode = json_decoders[vim.fs.ext(fname)]
+	if not decode then
 		log.error(
 			"`%s` was expected to have file-extension either `json`, `jsonc` or `code-snippets`, but doesn't.",
 			fname
 		)
 		return nil
 	end
-	local fname_decoder = json_decoders[fname_extension]
 
-	local status, result = pcall(fname_decoder, data)
+	local status, result = pcall(decode, data)
 	if status then
 		return result
 	else
@@ -172,7 +170,7 @@ Data.vscodesnippets_cache = require("luasnip.loaders.snippet_cache").new(
 local function get_snippet_files(manifest)
 	-- if root doesn't contain a package.json, or it contributes no snippets,
 	-- return no snippets.
-	if not Path.exists(manifest) then
+	if not vim.uv.fs_stat(manifest) then
 		log.warn("Manifest %s does not exist", manifest)
 		return {}
 	end
@@ -193,20 +191,20 @@ local function get_snippet_files(manifest)
 
 	-- stores ft -> files -> true|nil, allow iterating files and their
 	-- filetypes while preventing duplicates.
-	local ft_file_set = autotable(2, { warn = false })
+	local ft_file_set = table_of_tables()
 
 	-- parent-directory of package.json(c), all files in the package.json(c)
 	-- are relative to it.
-	local package_parent = Path.parent(manifest)
+	local package_parent = vim.fs.dirname(manifest)
 
 	for _, snippet_entry in pairs(package_data.contributes.snippets) do
-		local absolute_path = Path.join(package_parent, snippet_entry.path)
+		local absolute_path = package_parent .. "/" .. snippet_entry.path
 
-		local normalized_snippet_file = Path.normalize(absolute_path)
+		-- path may not exist (yet), try and guess the correct path anyway.
+		local normalized_snippet_file =
+			loader_util.guess_realpath(absolute_path)
 
-		if not normalized_snippet_file then
-			-- path does not exist (yet), try and guess the correct path anyway.
-			normalized_snippet_file = Path.normalize_nonexisting(absolute_path)
+		if not vim.uv.fs_stat(normalized_snippet_file) then
 			log.warn(
 				"Could not find file %s advertised in %s, guessing %s as the absolute and normalized path.",
 				absolute_path,
@@ -252,7 +250,7 @@ function SnippetfileWatcher.new(
 			refresh_notify(ft)
 		end
 	end
-	local ok, err_or_watcher = pcall(path_watcher, path, {
+	o.watcher = path_watcher(path, {
 		add = load_all_fts,
 		change = function()
 			load_all_fts()
@@ -261,19 +259,6 @@ function SnippetfileWatcher.new(
 			clean_invalidated()
 		end,
 	}, { lazy = lazy, fs_event_providers = fs_event_providers })
-
-	if not ok then
-		-- has to be handled by caller, we can't really proceed if the creation
-		-- failed.
-		error(
-			("Could not create path_watcher for path %s: %s"):format(
-				path,
-				err_or_watcher
-			)
-		)
-	end
-
-	o.watcher = err_or_watcher
 
 	return o
 end
@@ -312,7 +297,7 @@ function Collection.new(
 	local o = setmetatable({
 		lazy = lazy,
 		-- store ft -> set of files that should be lazy-loaded.
-		lazy_files = autotable(2, { warn = false }),
+		lazy_files = table_of_tables(),
 		fs_event_providers = fs_event_providers,
 
 		-- store path-watchers (so we don't register more than one for one
@@ -343,16 +328,11 @@ function Collection.new(
 		end
 	end
 
-	local ok, watcher_or_err = pcall(path_watcher, manifest_path, {
+	o.manifest_watcher = path_watcher(manifest_path, {
 		-- don't handle removals for now.
 		add = update_manifest,
 		change = update_manifest,
 	}, { lazy = lazy_watcher, fs_event_providers = fs_event_providers })
-
-	if not ok then
-		error(("Could not create watcher: %s"):format(watcher_or_err))
-	end
-	o.manifest_watcher = watcher_or_err
 
 	log.info("Initialized snippet-collection with manifest %s", manifest_path)
 
@@ -363,26 +343,9 @@ end
 function Collection:add_file(path, ft)
 	Data.vscode_ft_paths[ft][path] = true
 
-	if self.lazy then
-		if not session.loaded_fts[ft] then
-			log.info(
-				"Registering lazy-load-snippets for ft `%s` from file `%s`",
-				ft,
-				path
-			)
-
-			-- only register to load later.
-			self.lazy_files[ft][path] = true
-			return
-		else
-			log.info(
-				"Filetype `%s` is already active, loading immediately.",
-				ft
-			)
-		end
+	if collection_loader.register_file(self, path, ft, log) then
+		self:load_file(path, ft)
 	end
-
-	self:load_file(path, ft)
 end
 
 function Collection:load_file(path, ft)
@@ -429,48 +392,27 @@ function Collection:do_lazy_load(ft)
 	end
 end
 
-local M = {}
-
-local function get_rtp_paths()
-	return vim.list_extend(
-		-- would be very surprised if this yields duplicates :D
-		vim.api.nvim_get_runtime_file("package.json", true),
-		vim.api.nvim_get_runtime_file("package.jsonc", true)
-	)
-end
-
 --- Generate list of manifest-paths from list of directory-paths.
---- If nil, search rtp.
---- If a given directory, or the mani
----
---- @param paths string|table? List of existing directories. If nil, search runtimepath.
----@return string[] manifest_paths
+--- @param paths string[]? List of existing directories. If nil, search runtimepath.
+--- @return string[] manifest_paths
 local function get_manifests(paths)
+	if not paths then
+		return vim.list_extend(
+			-- would be very surprised if this yields duplicates :D
+			vim.api.nvim_get_runtime_file("package.json", true),
+			vim.api.nvim_get_runtime_file("package.jsonc", true)
+		)
+	end
+
 	local manifest_paths = {}
-	-- list of paths to crawl for loading (could be a table or a comma-separated-list)
-	if paths then
-		-- Get path to package.json/package.jsonc, or continue if it does not exist.
-		for _, dir in ipairs(paths) do
-			local tentative_manifest_path =
-				Path.expand_keep_symlink(Path.join(dir, "package.json"))
-			if Path.exists(tentative_manifest_path) then
-				table.insert(manifest_paths, tentative_manifest_path)
-			else
-				tentative_manifest_path =
-					Path.expand_keep_symlink(Path.join(dir, "package.jsonc"))
-				if Path.exists(tentative_manifest_path) then
-					table.insert(manifest_paths, tentative_manifest_path)
-				else
-					log.warn(
-						"Could not find package.json(c) in path %s (expanded to %s).",
-						dir,
-						Path.expand(dir)
-					)
-				end
+	for _, dir in ipairs(loader_util.resolve_root_paths(paths)) do
+		-- prefer package.json if both exist.
+		for _, name in ipairs({ "/package.json", "/package.jsonc" }) do
+			if vim.uv.fs_stat(dir .. name) then
+				table.insert(manifest_paths, dir .. name)
+				break
 			end
 		end
-	else
-		manifest_paths = get_rtp_paths()
 	end
 
 	return manifest_paths
@@ -487,125 +429,34 @@ end
 ---@return string[]
 local function get_lazy_manifests(paths)
 	local lazy_manifest_paths = {}
-	if paths then
-		-- list of directories, convert to list of existing manifest-files.
-		if type(paths) == "string" then
-			paths = vim.split(paths, ",")
-		end
-		for _, dir in ipairs(paths) do
-			local absolute_dir = Path.expand_maybe_nonexisting(dir)
-
-			table.insert(
-				lazy_manifest_paths,
-				Path.join(absolute_dir, "package.json")
-			)
-			table.insert(
-				lazy_manifest_paths,
-				Path.join(absolute_dir, "package.jsonc")
-			)
-		end
+	for _, dir in ipairs(loader_util.resolve_lazy_root_paths(paths)) do
+		table.insert(lazy_manifest_paths, dir .. "/package.json")
+		table.insert(lazy_manifest_paths, dir .. "/package.jsonc")
 	end
 
 	return lazy_manifest_paths
 end
 
-local function _load(lazy, opts)
-	local o = loader_util.normalize_opts(opts)
-
-	local manifests = get_manifests(o.paths)
-	local lazy_manifests = get_lazy_manifests(o.lazy_paths)
-
-	log.info(
-		"Found manifests `%s` for paths `%s`.",
-		vim.inspect(manifests),
-		vim.inspect(o.paths)
-	)
-	if o.paths and #o.paths ~= #manifests then
-		log.warn(
-			"Could not resolve all manifests for paths `%s`: only found `%s`",
-			vim.inspect(o.paths),
-			vim.inspect(manifests)
-		)
-	end
-
-	log.info(
-		"Determined roots `%s` for lazy_paths `%s`.",
-		vim.inspect(lazy_manifests),
-		vim.inspect(o.lazy_paths)
-	)
-	-- two lazy manifests from each lazy directory.
-	if o.lazy_paths and #o.lazy_paths ~= 2 * #lazy_manifests then
-		log.warn(
-			"Could not resolve all manifests for lazy_paths `%s`: only found `%s`",
-			vim.inspect(o.lazy_paths),
-			vim.inspect(lazy_manifests)
-		)
-	end
-
-	for is_lazy, manifest_paths in pairs({
-		[true] = lazy_manifests,
-		[false] = manifests,
-	}) do
-		for _, manifest_path in ipairs(manifest_paths) do
-			local ok, coll_or_err = pcall(
-				Collection.new,
-				manifest_path,
-				lazy,
-				o.include,
-				o.exclude,
-				o.add_opts,
-				is_lazy,
-				o.fs_event_providers
-			)
-
-			if not ok then
-				log.error(
-					"Could not create collection for manifest %s: %s",
-					manifest_path,
-					coll_or_err
-				)
-			else
-				table.insert(Data.vscode_package_collections, coll_or_err)
-			end
-		end
-	end
-end
-
-function M._load_lazy_loaded_ft(ft)
-	log.info("Loading lazy-load-snippets for filetype `%s`", ft)
-
-	for _, collection in ipairs(Data.vscode_package_collections) do
-		collection:do_lazy_load(ft)
-	end
-	-- no need to lazy_load standalone-snippets.
-end
-
-function M.load(opts)
-	_load(false, opts)
-end
-
-function M.lazy_load(opts)
-	_load(true, opts)
-
-	-- load for current buffer on startup.
-	for _, ft in
-		ipairs(loader_util.get_load_fts(vim.api.nvim_get_current_buf()))
-	do
-		M._load_lazy_loaded_ft(ft)
-	end
-end
+-- only handles packages, not standalone-snippets: those are added to `all`,
+-- which is always active, so there is no need to wait for their filetype.
+local M = collection_loader.new({
+	new_collection = Collection.new,
+	collections_key = "vscode_package_collections",
+	ft_paths_key = "vscode_ft_paths",
+	get_roots = get_manifests,
+	get_lazy_roots = get_lazy_manifests,
+	log = log,
+})
 
 function M.load_standalone(opts)
 	opts = opts or {}
 
-	local lazy = util.if_nil(opts.lazy, false)
+	local lazy = vim.nonnil(opts.lazy, false)
 	local add_opts = loader_util.make_add_opts(opts)
-	local fs_event_providers =
-		util.if_nil(opts.fs_event_providers, { autocmd = true, libuv = false })
 
 	local path
 	if not lazy then
-		path = Path.expand(opts.path)
+		path = loader_util.realpath(loader_util.expand_path(opts.path))
 		if not path then
 			log.error(
 				"Expanding path %s does not produce an existing path.",
@@ -614,7 +465,7 @@ function M.load_standalone(opts)
 			return
 		end
 	else
-		path = Path.expand_maybe_nonexisting(opts.path)
+		path = loader_util.guess_realpath(loader_util.expand_path(opts.path))
 	end
 
 	Data.vscode_ft_paths["all"][path] = true
@@ -623,7 +474,7 @@ function M.load_standalone(opts)
 		SnippetfileWatcher.new,
 		path,
 		"all",
-		fs_event_providers,
+		opts.fs_event_providers,
 		lazy,
 		function()
 			local data = Data.vscodesnippets_cache:fetch(path)
@@ -645,19 +496,13 @@ function M.load_standalone(opts)
 	table.insert(Data.vscode_standalone_watchers, watcher_or_err)
 end
 
+local clean_packages = M.clean
 function M.clean()
-	for _, collection in ipairs(Data.vscode_package_collections) do
-		collection:stop()
-	end
-	Data.vscode_package_collections = {}
+	clean_packages()
 	for _, standalone_watcher in ipairs(Data.vscode_standalone_watchers) do
 		standalone_watcher:stop()
 	end
 	Data.vscode_standalone_watchers = {}
-
-	Data.vscode_ft_paths = autotable(2)
-	-- don't reset cache, there's no reason to discard the already-loaded
-	-- snippets as long as they're unchanged.
 end
 
 return M

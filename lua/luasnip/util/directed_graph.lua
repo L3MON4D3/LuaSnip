@@ -1,5 +1,4 @@
-local tbl_util = require("luasnip.util.table")
-local autotable = require("luasnip.util.auto_table").autotable
+local table_of_tables = require("luasnip.util.table").table_of_tables
 
 local DirectedGraph = {}
 
@@ -172,7 +171,7 @@ function DirectedGraph:connected_component(vert, edge_direction)
 		next_vert, _ = next(to_visit, nil)
 	end
 
-	return tbl_util.set_to_list(visited)
+	return vim.tbl_keys(visited)
 end
 
 -- Very useful to have a graph where vertices are associated with some label.
@@ -187,9 +186,9 @@ local function new_labeled_graph()
 		label_to_vert = {},
 		vert_to_label = {},
 		-- map label -> origin-vert -> dest-vert
-		label_to_verts = autotable(3, { warn = false }),
+		label_to_verts = vim.defaulttable(table_of_tables),
 		-- map edge (origin,dest) to set of labels.
-		verts_to_label = autotable(3, { warn = false }),
+		verts_to_label = vim.defaulttable(table_of_tables),
 	}, LabeledDigraph)
 end
 
@@ -242,10 +241,12 @@ function LabeledDigraph:clear_edge(lv1, lv2, ledge)
 	end
 end
 function LabeledDigraph:clear_edges(label)
-	for lv1, lv2 in pairs(self.label_to_verts[label]) do
-		self:clear_edge(lv1, lv2, label)
+	for lv1, dest_verts in pairs(self.label_to_verts[label]) do
+		for lv2, _ in pairs(dest_verts) do
+			self:clear_edge(lv1, lv2, label)
+		end
 	end
-	-- set to nil, not {}, so autotable can work its magic.
+	-- set to nil, not {}, so it is created again on the next access.
 	self.label_to_verts[label] = nil
 end
 

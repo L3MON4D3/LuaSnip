@@ -3,12 +3,9 @@ local util = require("luasnip.util.util")
 local node_util = require("luasnip.nodes.util")
 local types = require("luasnip.util.types")
 local events = require("luasnip.util.events")
-local mark = require("luasnip.util.mark").mark
 local session = require("luasnip.session")
 local sNode = require("luasnip.nodes.snippet").SN
 local extend_decorator = require("luasnip.util.extend_decorator")
-local feedkeys = require("luasnip.util.feedkeys")
-local log = require("luasnip.util.log").new("choice")
 
 ---@class LuaSnip.ChoiceNode.ItemNode: LuaSnip.Node
 
@@ -78,12 +75,6 @@ end
 ---@param opts? LuaSnip.Opts.ChoiceNode Additional optional arguments.
 ---@return LuaSnip.ChoiceNode
 function ChoiceNode.C(pos, choices, opts)
-	opts = opts or {}
-	if opts.restore_cursor == nil then
-		-- disable by default, can affect performance.
-		opts.restore_cursor = false
-	end
-
 	-- allow passing table of nodes in choices, will be turned into a
 	-- snippetNode.
 	for indx, choice in ipairs(choices) do
@@ -99,9 +90,8 @@ function ChoiceNode.C(pos, choices, opts)
 		choices = choices,
 		type = types.choiceNode,
 		mark = nil,
-		dependents = {},
-		-- default to true.
-		restore_cursor = opts.restore_cursor,
+		-- disabled by default, can affect performance.
+		restore_cursor = opts and opts.restore_cursor or false,
 	}, opts)
 	c:init_nodes()
 	return c
@@ -146,16 +136,7 @@ function ChoiceNode:make_args_absolute()
 end
 
 function ChoiceNode:put_initial(pos)
-	local old_pos = vim.deepcopy(pos)
-
-	self.active_choice:put_initial(pos)
-
-	local mark_opts = vim.tbl_extend("keep", {
-		right_gravity = false,
-		end_right_gravity = false,
-	}, self.active_choice:get_passive_ext_opts())
-
-	self.active_choice.mark = mark(old_pos, pos, mark_opts)
+	self.active_choice:put_initial_with_mark(pos)
 	self.visible = true
 end
 
@@ -180,9 +161,8 @@ function ChoiceNode:input_enter(_, dry_run)
 	self.mark:update_opts(self.ext_opts.active)
 	self:focus()
 
-	self.prev_choice_node =
-		session.active_choice_nodes[vim.api.nvim_get_current_buf()]
-	session.active_choice_nodes[vim.api.nvim_get_current_buf()] = self
+	self.prev_choice_node = session.get_active_choice_node()
+	session.set_active_choice_node(self)
 	self.visited = true
 	self.active = true
 	self.input_active = true
@@ -202,14 +182,8 @@ function ChoiceNode:input_leave(_, dry_run)
 
 	self.mark:update_opts(self:get_passive_ext_opts())
 
-	session.active_choice_nodes[vim.api.nvim_get_current_buf()] =
-		self.prev_choice_node
+	session.set_active_choice_node(self.prev_choice_node)
 	self.active = false
-end
-
-function ChoiceNode:set_old_text()
-	self.old_text = self:get_text()
-	self.active_choice.old_text = self.old_text
 end
 
 function ChoiceNode:get_static_text()
@@ -226,11 +200,7 @@ function ChoiceNode:jump_into(dir, no_move, dry_run)
 	if self:is_active(dry_run) then
 		self:input_leave(no_move, dry_run)
 
-		if dir == 1 then
-			return self.next:jump_into(dir, no_move, dry_run)
-		else
-			return self.prev:jump_into(dir, no_move, dry_run)
-		end
+		return self:neighbour(dir):jump_into(dir, no_move, dry_run)
 	else
 		self:input_enter(no_move, dry_run)
 
@@ -255,8 +225,6 @@ end
 function ChoiceNode:update_restore()
 	self.active_choice:update_restore()
 end
-
-function ChoiceNode:setup_choice_jumps() end
 
 function ChoiceNode:find_node(predicate, opts)
 	if self.active_choice then
@@ -297,9 +265,8 @@ function ChoiceNode:set_choice(choice, current_node, cursor_restore_data)
 
 	self.active_choice = choice
 
-	self.active_choice.mark = self.mark:copy_pos_gravs(
-		vim.deepcopy(self.active_choice:get_passive_ext_opts())
-	)
+	self.active_choice.mark =
+		self.mark:copy_pos_gravs(self.active_choice:get_passive_ext_opts())
 
 	-- re-init positions for child-restoreNodes (they will update their
 	-- children in put_initial, but their own position has to be changed here).
@@ -341,28 +308,6 @@ function ChoiceNode:set_choice(choice, current_node, cursor_restore_data)
 	return self.active_choice:jump_into(1)
 end
 
-function ChoiceNode:change_choice(dir, current_node, cursor_restore_data)
-	-- stylua: ignore
-	return self:set_choice(
-		dir == 1 and self.active_choice.next_choice
-		          or self.active_choice.prev_choice,
-		current_node,
-		cursor_restore_data)
-end
-
-function ChoiceNode:copy()
-	local o = vim.deepcopy(self)
-	for i, node in ipairs(self.choices) do
-		if node.type == types.snippetNode or node.type == types.choiceNode then
-			o.choices[i] = node:copy()
-		else
-			setmetatable(o.choices[i], getmetatable(node))
-		end
-	end
-	setmetatable(o, getmetatable(self))
-	return o
-end
-
 function ChoiceNode:exit()
 	self.visible = false
 	if self.active_choice then
@@ -370,8 +315,7 @@ function ChoiceNode:exit()
 	end
 	self.mark:clear()
 	if self.active then
-		session.active_choice_nodes[vim.api.nvim_get_current_buf()] =
-			self.prev_choice_node
+		session.set_active_choice_node(self.prev_choice_node)
 	end
 	self.active = false
 end
@@ -384,14 +328,6 @@ end
 
 function ChoiceNode:store()
 	self.active_choice:store()
-end
-
-function ChoiceNode:insert_to_node_absolute(position)
-	if #position == 0 then
-		return self.absolute_position
-	end
-	local front = util.pop_front(position)
-	return self.choices[front]:insert_to_node_absolute(position)
 end
 
 function ChoiceNode:set_dependents()
@@ -438,7 +374,6 @@ end
 function ChoiceNode:subtree_do(opts)
 	opts.pre(self)
 	self.active_choice:subtree_do(opts)
-	opts.post(self)
 end
 
 function ChoiceNode:subtree_leave_entered()

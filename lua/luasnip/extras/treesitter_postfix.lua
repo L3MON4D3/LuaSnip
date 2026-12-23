@@ -1,9 +1,3 @@
-if not require("luasnip.util.vimversion").ge(0, 9, 0) then
-	-- need LanguageTree:tree_for_range and don't want to go through the hassle
-	-- of differentiating multiple version of query.get/parse.
-	error("treesitter_postfix does not support neovim < 0.9")
-end
-
 local snip = require("luasnip.nodes.snippet").S
 local ts = require("luasnip.extras._treesitter")
 local node_util = require("luasnip.nodes.util")
@@ -77,8 +71,7 @@ local function make_reparse_enter_and_leave_func(
 		end
 	else
 		return function()
-			local parser =
-				require("luasnip.extras._treesitter").get_parser(bufnr)
+			local parser = vim.treesitter.get_parser(bufnr)
 			if parser then
 				parser:parse()
 			end
@@ -183,7 +176,7 @@ local function generate_resolve_expand_param(match_tsnode, user_resolver)
 			}
 		end
 
-		local ret = {
+		return node_util.extend_expand_params({
 			trigger = matched_trigger,
 			captures = captures,
 			clear_region = {
@@ -197,29 +190,14 @@ local function generate_resolve_expand_param(match_tsnode, user_resolver)
 				},
 			},
 			env_override = env,
-		}
-
-		if user_resolver then
-			local user_res = user_resolver(
-				snippet,
-				line_to_cursor,
-				matched_trigger,
-				captures
-			)
-			if user_res then
-				ret = vim.tbl_deep_extend(
-					"force",
-					ret,
-					user_res,
-					{ env_override = {} }
-				)
-			else
-				return nil
-			end
-		end
-
-		return ret
+		}, user_resolver, snippet, line_to_cursor, matched_trigger, captures)
 	end
+end
+
+-- whether node ends just in front of pos.
+local function ends_at(node, pos)
+	local _, _, end_row, end_col = node:range(false)
+	return end_row == pos[1] and end_col == pos[2]
 end
 
 local function generate_simple_parent_lookup_function(lookup_fun)
@@ -237,18 +215,8 @@ local function generate_simple_parent_lookup_function(lookup_fun)
 				return
 			end
 
-			---@param node TSNode
-			local check_node_exclude_pos = function(node)
-				local _, _, end_row, end_col = node:range(false)
-				return end_row == pos[1] and end_col == pos[2]
-			end
-			---@param node TSNode
-			local check_node_type = function(node)
-				return type_checker[node:type()]
-			end
-
 			local prefix_node = lookup_fun(root, function(node)
-				return check_node_type(node) and check_node_exclude_pos(node)
+				return type_checker[node:type()] and ends_at(node, pos)
 			end)
 			if prefix_node == nil then
 				return nil, nil
@@ -269,31 +237,26 @@ local function find_nth_parent(n)
 			return
 		end
 
-		---@param node TSNode
-		local check_node_exclude_pos = function(node)
-			local _, _, end_row, end_col = node:range(false)
-			return end_row == pos[1] and end_col == pos[2]
-		end
-
-		return {}, ts.find_nth_parent(inner_node, n, check_node_exclude_pos)
+		return {},
+			ts.find_nth_parent(inner_node, n, function(node)
+				return ends_at(node, pos)
+			end)
 	end
 end
 
 local function treesitter_postfix(context, nodes, opts)
 	opts = opts or {}
-	util.validate("context", context, { "string", "table" })
-	util.validate("nodes", nodes, { "table" })
-	util.validate("opts", opts, { "table" })
+	vim.validate("context", context, { "string", "table" })
+	vim.validate("nodes", nodes, { "table" })
+	vim.validate("opts", opts, { "table" })
 
 	context = node_util.wrap_context(context)
 	context.wordTrig = false
 
 	---@type LuaSnip.extra.MatchTSNodeFunc
-	local match_tsnode_func
-	if type(context.matchTSNode) == "function" then
-		match_tsnode_func = context.matchTSNode
-	else
-		match_tsnode_func = generate_match_tsnode_func(context.matchTSNode)
+	local match_tsnode_func = context.matchTSNode
+	if type(match_tsnode_func) ~= "function" then
+		match_tsnode_func = generate_match_tsnode_func(match_tsnode_func)
 	end
 
 	local expand_params_resolver = generate_resolve_expand_param(

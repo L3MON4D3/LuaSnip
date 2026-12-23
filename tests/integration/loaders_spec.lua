@@ -137,6 +137,37 @@ describe("loaders:", function()
 		})
 	end)
 
+	it("cleanup also forgets lazy-loaded collections.", function()
+		ls_helpers.loaders["snipmate(lazy)"]("snippets")
+		ls_helpers.loaders["vscode(lazy)"]()
+		ls_helpers.loaders["lua(lazy)"]()
+		exec_lua("ls.cleanup()")
+		-- would load the snippets.
+		exec("set ft=lua")
+		exec('call wait(200, "0")')
+		assert.eq(0, exec_lua('return #ls.get_snippets("lua")'))
+	end)
+
+	it("Can cache data for files that are created later.", function()
+		assert.eq(
+			{ 1, 2, 2 },
+			exec_lua([[
+				local n_fetched = 0
+				local cache = require("luasnip.loaders.snippet_cache").new(function()
+					n_fetched = n_fetched + 1
+					return { snippets = {}, autosnippets = {}, misc = n_fetched }
+				end)
+				local file = vim.fn.tempname()
+
+				local before = cache:fetch(file).misc
+				vim.fn.writefile({}, file)
+				local created = cache:fetch(file).misc
+				local unchanged = cache:fetch(file).misc
+				return { before, created, unchanged }
+			]])
+		)
+	end)
+
 	it("Can lazy-load from multiple sources", function()
 		ls_helpers.loaders["snipmate(lazy)"]("snippets")
 		ls_helpers.loaders["vscode(lazy)"]()
@@ -1053,7 +1084,7 @@ describe("loaders:", function()
 			assert.eq(
 				4,
 				exec_lua(
-					[[return #require("luasnip.util.table").set_to_list(require("luasnip.loaders.data").snipmate_ft_paths["A"]) ]]
+					[[return #vim.tbl_keys(require("luasnip.loaders.data").snipmate_ft_paths["A"]) ]]
 				)
 			)
 		end
@@ -1124,5 +1155,64 @@ describe("loaders:", function()
 			{0:~                                                 }|
 			{2:-- INSERT --}                                      |]],
 		})
+	end)
+
+	it("vscode loads each package only once.", function()
+		local dir = os.getenv("LUASNIP_SOURCE") .. "/tests/data/vscode-snippets"
+		assert.eq(
+			1,
+			exec_lua(
+				[[
+					local dir = ...
+					require("luasnip.loaders.from_vscode").load({
+						paths = { dir, dir .. "/", dir .. "/../vscode-snippets" }
+					})
+					return #require("luasnip.loaders.data").vscode_package_collections
+				]],
+				dir
+			)
+		)
+	end)
+
+	it("empty paths are not interpreted as the current directory.", function()
+		for _, lazy_paths in ipairs({ "", { "" }, "," }) do
+			assert.eq(
+				0,
+				exec_lua(
+					[[
+						local lazy_paths, dir = ...
+						vim.fn.chdir(dir)
+						require("luasnip.loaders.from_lua").load({
+							paths = {}, lazy_paths = lazy_paths
+						})
+						return #require("luasnip.loaders.data").lua_collections
+					]],
+					lazy_paths,
+					os.getenv("LUASNIP_SOURCE")
+						.. "/tests/data/lua-snippets/luasnippets"
+				)
+			)
+		end
+	end)
+
+	it("only loads loaders that are in use.", function()
+		assert.eq(
+			{ true, false, false },
+			exec_lua(
+				[[
+					local names = { "from_lua", "from_snipmate", "from_vscode" }
+					for _, name in ipairs(names) do
+						package.loaded["luasnip.loaders." .. name] = nil
+					end
+					require("luasnip.loaders.from_lua").lazy_load({ paths = ... })
+					vim.cmd("set ft=lua")
+					return vim.tbl_map(function(name)
+						return package.loaded["luasnip.loaders." .. name] ~= nil
+					end, names)
+				]],
+				os.getenv("LUASNIP_SOURCE")
+					.. "/tests/data/lua-snippets/luasnippets"
+			)
+		)
 	end)
 end)

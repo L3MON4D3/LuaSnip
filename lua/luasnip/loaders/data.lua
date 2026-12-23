@@ -6,20 +6,20 @@
 --- used by the user (luasnip/loader/*, for example), and the returned modules
 --- are different tables.
 
-local autotable = require("luasnip.util.auto_table").autotable
+local table_of_tables = require("luasnip.util.table").table_of_tables
 
 local M = {
 	lua_collections = {},
-	lua_ft_paths = autotable(2),
+	lua_ft_paths = table_of_tables(),
 
 	snipmate_collections = {},
-	snipmate_ft_paths = autotable(2),
+	snipmate_ft_paths = table_of_tables(),
 	-- set by loader.
 	snipmate_cache = nil,
 
 	vscode_package_collections = {},
 	vscode_standalone_watchers = {},
-	vscode_ft_paths = autotable(2),
+	vscode_ft_paths = table_of_tables(),
 	-- set by loader.
 	vscode_cache = nil,
 }

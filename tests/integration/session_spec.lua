@@ -16,6 +16,46 @@ local function change(dir)
 	exec_lua("ls.change_choice(...)", dir)
 end
 
+describe("api", function()
+	it("does not remain active after an error.", function()
+		ls_helpers.clear()
+		ls_helpers.session_setup_luasnip()
+		assert.eq(
+			{ false, true },
+			exec_lua([[
+				local ok, err = pcall(ls.snip_expand, s("err", {
+					f(function() error("some error") end, {})
+				}))
+				return { ok, err:match("some error$") ~= nil }
+			]])
+		)
+
+		assert.is_false(exec_lua("return ls.session.jump_active"))
+	end)
+
+	it("forgets the snippets of a deleted buffer.", function()
+		ls_helpers.clear()
+		ls_helpers.session_setup_luasnip()
+		exec("edit deleted_buffer")
+		exec_lua([[
+			ls.snip_expand(s("trig", { c(1, { t"a", t"b" }) }))
+			assert(ls.choice_active())
+		]])
+		exec("bdelete! | edit deleted_buffer")
+
+		assert.eq(
+			{ false, false, 0 },
+			exec_lua([[
+				return {
+					ls.get_active_snip() ~= nil,
+					ls.choice_active(),
+					#ls.session.snippet_roots[vim.api.nvim_get_current_buf()],
+				}
+			]])
+		)
+	end)
+end)
+
 describe("session", function()
 	local screen
 
@@ -470,7 +510,7 @@ describe("session", function()
 			                                                  |
 			                                                  |
 			/**                                               |
-			 * ^A{3: short Description}                            |
+			 * {3:^A short Description}                            |
 			 */                                               |
 			public void myFunc() {                            |
 			        /**                                       |
@@ -509,7 +549,7 @@ describe("session", function()
 			 * A short Description                            |
 			 */                                               |
 			public void myFunc() {                            |
-			        ^/{3:**}                                       |
+			        {3:^/**}                                       |
 			{3:         * A short Description}                    |
 			{3:         */}                                       |
 			{3:        c() {}                                     |
@@ -654,7 +694,7 @@ describe("session", function()
 				screen:expect({
 					grid = [[
 				/**                                               |
-				 * ^A{3: short Description}                            |
+				 * {3:^A short Description}                            |
 				 */                                               |
 				public void myFunc() {                            |
 				                                                  |
@@ -791,7 +831,7 @@ describe("session", function()
 				screen:expect({
 					grid = [[
 					/**                                               |
-					 * ^A{3: short Description}                            |
+					 * {3:^A short Description}                            |
 					 */                                               |
 					public void myFunc() {                            |
 					        /**                                       |
@@ -849,7 +889,7 @@ describe("session", function()
 					        public void myFunc() {                    |
 					                                                  |
 					        }/**                                      |
-					         * ^A{3: short Description}                    |
+					         * {3:^A short Description}                    |
 					         */                                       |
 					        public void myFunc() {                    |
 					                                                  |
@@ -927,7 +967,7 @@ describe("session", function()
 					        public void myFunc() {                    |
 					                                                  |
 					        }/**                                      |
-					         * ^A{3: short Description}                    |
+					         * {3:^A short Description}                    |
 					         */                                       |
 					        public void myFunc() {                    |
 					                                                  |
@@ -1678,7 +1718,7 @@ describe("session", function()
 			                                                  |
 			}                                                 |
 			/**                                               |
-			 * ^A{3: /**}                                          |
+			 * {3:^A /**}                                          |
 			{3:  * A short Description}                           |
 			{3:  */}                                              |
 			{3: public void myFunc() {}                           |
@@ -1875,7 +1915,7 @@ describe("session", function()
 		screen:expect({
 			grid = [[
 			/**                                               |
-			 * ^A{3: /**}                                          |
+			 * {3:^A /**}                                          |
 			{3:  * A short Description}                           |
 			{3:  */}                                              |
 			{3: public void myFunc() {}                           |
@@ -1964,7 +2004,7 @@ describe("session", function()
 			jump(-1)
 			-- Bad:
 			-- screen:expect{grid=[[
-			--   |^q{3:wer }qwerasdf                                    |
+			--   |{3:^qwer }qwerasdf                                    |
 			--   {0:~                                                 }|
 			--   {0:~                                                 }|
 			--   {2:-- SELECT --}                                      |
@@ -1973,7 +2013,7 @@ describe("session", function()
 			-- Good:
 			screen:expect({
 				grid = [[
-			|^q{3:wer qwer}asdf                                    |
+			|{3:^qwer qwer}asdf                                    |
 			{0:~                                                 }|
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
@@ -2113,7 +2153,7 @@ describe("session", function()
 			-- contains h, and not the ()-snippet.
 			screen:expect({
 				grid = [[
-			(n_^h(asdf))                                       |
+			(n_{3:^h}(asdf))                                       |
 			{0:~                                                 }|
 			{2:-- SELECT --}                                      |]],
 			})
@@ -2163,7 +2203,7 @@ describe("session", function()
 				{0:~                                                 }|
 				{0:~                                                 }|
 				{0:~                                                 }|
-				{2:-- INSERT --recording @a}                          |]],
+				{2:-- INSERT -- recording @a}                         |]],
 		})
 		change()
 		jump()
@@ -2198,7 +2238,7 @@ describe("session", function()
 				{0:~                                                 }|
 				{0:~                                                 }|
 				{0:~                                                 }|
-				{2:-- INSERT --recording @a}                          |]],
+				{2:-- INSERT -- recording @a}                         |]],
 		})
 		change()
 		feed("aa")
@@ -2238,7 +2278,7 @@ describe("session", function()
 				{0:~                                                 }|
 				{0:~                                                 }|
 				{0:~                                                 }|
-				{2:-- INSERT --recording @a}                          |]],
+				{2:-- INSERT -- recording @a}                         |]],
 		})
 		feed("cc<Esc>Gqo<Esc>@a")
 		screen:expect({
