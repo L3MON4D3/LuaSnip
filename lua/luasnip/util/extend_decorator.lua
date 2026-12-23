@@ -1,3 +1,5 @@
+local tbl = require("luasnip.util.table")
+
 local M = {}
 
 ---@alias LuaSnip.Opts.Util.ExtendDecoratorFn fun(arg: any[], extend_value: any[]): any[]
@@ -51,7 +53,7 @@ function M.apply(fn, ...)
 	local extend_values = { ... }
 
 	local decorated_fn = function(...)
-		local direct_args = { ... }
+		local direct_args = tbl.pack(...)
 
 		-- override values of direct argument.
 		for i, ep in ipairs(extend_properties) do
@@ -60,12 +62,14 @@ function M.apply(fn, ...)
 			-- still allow overriding with directly-passed keys.
 			direct_args[arg_indx] =
 				ep.extend(direct_args[arg_indx], extend_values[i])
+			-- there may be omitted arguments in front of this one.
+			direct_args.n = math.max(direct_args.n, arg_indx)
 		end
 
 		-- important: http://www.lua.org/manual/5.3/manual.html#3.4
 		-- Passing arguments after the results from `unpack` would mess all this
 		-- up.
-		return fn(unpack(direct_args))
+		return fn(tbl.unpack(direct_args))
 	end
 
 	-- we know how to extend the decorated function!

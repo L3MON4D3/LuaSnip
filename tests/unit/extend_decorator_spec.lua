@@ -45,6 +45,21 @@ describe("luasnip.util.extend_decorator", function()
 		]]))
 	end)
 
+	it("extends arguments behind omitted ones", function()
+		ls_helpers.session_setup_luasnip()
+
+		assert.eq(
+			{ "key_i", "key_f" },
+			exec_lua([[
+				local ed = ls.extend_decorator
+				return {
+					ed.apply(i, {key = "key_i"})(1).key,
+					ed.apply(f, {key = "key_f"})(function() end).key,
+				}
+			]])
+		)
+	end)
+
 	it("all default-extends are registered", function()
 		ls_helpers.session_setup_luasnip()
 
