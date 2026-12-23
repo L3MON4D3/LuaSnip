@@ -77,28 +77,6 @@ local Snippet = node_mod.Node:new()
 
 ---@class LuaSnip.SnippetNode: LuaSnip.Node
 
-local Parent_indexer = {}
-
-function Parent_indexer:new(o)
-	setmetatable(o, self)
-	self.__index = self
-	return o
-end
-
--- Returns referred node from parent (or parents' parent).
-function Parent_indexer:resolve(snippet)
-	-- recurse if index is a parent_indexer
-	if getmetatable(self.indx) == Parent_indexer then
-		return self.indx:resolve(snippet.parent)
-	else
-		return snippet.parent.insert_nodes[self.indx]
-	end
-end
-
-local function P(indx)
-	return Parent_indexer:new({ indx = indx })
-end
-
 function Snippet:init_nodes()
 	local insert_nodes = {}
 	for i, node in ipairs(self.nodes) do
@@ -1485,7 +1463,6 @@ return {
 	S = S,
 	_S = _S,
 	SN = SN,
-	P = P,
 	ISN = ISN,
 	wrap_nodes_in_snippetNode = wrap_nodes_in_snippetNode,
 	init_snippet_context = init_snippet_context,
