@@ -222,40 +222,6 @@ local function get_snippet_filetypes()
 	return vim.list.unique(redirect_filetypes(fts))
 end
 
-local function pop_front(list)
-	local front = list[1]
-	for i = 2, #list do
-		list[i - 1] = list[i]
-	end
-	list[#list] = nil
-	return front
-end
-
-local function sorted_keys(t)
-	local s = {}
-	local i = 1
-	for k, _ in pairs(t) do
-		s[i] = k
-		i = i + 1
-	end
-	table.sort(s)
-	return s
-end
-
--- from https://www.lua.org/pil/19.3.html
-local function key_sorted_pairs(t)
-	local sorted = sorted_keys(t)
-	local i = 0
-	return function()
-		i = i + 1
-		if sorted[i] == nil then
-			return nil
-		else
-			return sorted[i], t[sorted[i]], i
-		end
-	end
-end
-
 local function id(a)
 	return a
 end
@@ -302,16 +268,6 @@ end
 local function pos_cmp(pos1, pos2)
 	-- if row is different it determines result, otherwise the column does.
 	return 2 * cmp(pos1[1], pos2[1]) + cmp(pos1[2], pos2[2])
-end
-
-local function default_tbl_get(default, t, ...)
-	if t ~= nil then
-		local tbl_val = vim.tbl_get(t, ...)
-		if tbl_val ~= nil then
-			return tbl_val
-		end
-	end
-	return default
 end
 
 -- compute offset of `pos` into multiline string starting at `base_pos`.
@@ -389,8 +345,6 @@ return {
 	to_line_table = to_line_table,
 	redirect_filetypes = redirect_filetypes,
 	get_snippet_filetypes = get_snippet_filetypes,
-	pop_front = pop_front,
-	key_sorted_pairs = key_sorted_pairs,
 	id = id,
 	no = no,
 	yes = yes,
@@ -398,7 +352,6 @@ return {
 	nop = nop,
 	ternary = ternary,
 	pos_cmp = pos_cmp,
-	default_tbl_get = default_tbl_get,
 	pos_offset = pos_offset,
 	pos_from_offset = pos_from_offset,
 	shallow_copy = shallow_copy,

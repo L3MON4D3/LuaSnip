@@ -815,7 +815,7 @@ end
 -- useful data (e.g. when the snippet is a treesitter_postfix, see
 -- https://github.com/L3MON4D3/LuaSnip/issues/1374)
 function Snippet:matches(line_to_cursor, opts)
-	local fallback_match = util.default_tbl_get(nil, opts, "fallback_match")
+	local fallback_match = opts and opts.fallback_match
 
 	local match, captures = self.trig_matcher(line_to_cursor, self.trigger)
 
@@ -1218,7 +1218,7 @@ function Snippet:insert_to_node_absolute(position)
 	if #position == 0 then
 		return self.absolute_position
 	end
-	local insert_indx = util.pop_front(position)
+	local insert_indx = table.remove(position, 1)
 	return self.insert_nodes[insert_indx]:insert_to_node_absolute(position)
 end
 

@@ -28,8 +28,10 @@ local function fix_node_indices(nodes)
 		end
 	end
 
-	for _, v, i in util.key_sorted_pairs(used_nodes) do
-		v.pos = i
+	local pos = 1
+	for _, node in vim.spairs(used_nodes) do
+		node.pos = pos
+		pos = pos + 1
 	end
 	return nodes
 end

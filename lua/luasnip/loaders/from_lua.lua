@@ -72,14 +72,12 @@ local function get_loaded_file_debuginfo()
 end
 
 local function search_lua_rtp(modulename)
-	-- essentially stolen from vim.loader.
-	local rtp_lua_path = package.path
-	for _, path in ipairs(vim.api.nvim_get_runtime_file("", true)) do
-		rtp_lua_path = rtp_lua_path
-			.. (";%s/lua/?.lua;%s/lua/?/init.lua"):format(path, path)
-	end
-
-	return package.searchpath(modulename, rtp_lua_path)
+	local relpath = "lua/" .. modulename:gsub("%.", "/")
+	return package.searchpath(modulename, package.path)
+		or vim.api.nvim_get_runtime_file(
+			("%s.lua %s/init.lua"):format(relpath, relpath),
+			false
+		)[1]
 end
 
 local function _luasnip_load_file(file)

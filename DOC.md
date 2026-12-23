@@ -3816,7 +3816,7 @@ These are the settings you can provide to `luasnip.setup()`:
   (behavior more similar to VSCode), check
   [here](https://github.com/L3MON4D3/LuaSnip/wiki/Nice-Configs#imitate-vscodes-behaviour-for-nested-placeholders)
 - `ft_func`: Source of possible filetypes for snippets. Defaults to a function,
-  which returns `vim.split(vim.bo.filetype, ".", true)`, but check
+  which returns `vim.split(vim.bo.filetype, ".", { plain = true })`, but check
   [filetype_functions](lua/luasnip/extras/filetype_functions.lua) or the
   [Extras-Filetype-Functions](#filetype-functions)-section for more options.
 - `load_ft_func`: Function to determine which filetypes belong to a given

@@ -32,14 +32,11 @@ local enqueued_cursor_state
 local function _feedkeys_insert(id, keys)
 	executing_id = id
 	vim.api.nvim_feedkeys(
-		vim.api.nvim_replace_termcodes(
+		vim.keycode(
 			keys
 				.. "<cmd>lua require('luasnip.util.feedkeys').confirm("
 				.. id
-				.. ")<cr>",
-			true,
-			false,
-			true
+				.. ")<cr>"
 		),
 		-- folds are opened manually now, no need to pass t.
 		-- n prevents langmap from interfering.

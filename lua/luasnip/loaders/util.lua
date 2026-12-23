@@ -58,20 +58,11 @@ end
 -- If both are from "realpath", and fname belongs to the collection, this
 -- should be a given.
 local function collection_file_ft(collection_root, fname)
-	local collection_components = Path.components(collection_root)
-	local fname_components = Path.components(fname)
+	local rel_path = vim.fs.relpath(collection_root, fname) --[[@as string]]
 
-	if #fname_components == #collection_components + 1 then
-		-- if the file is a direct child of the collection-root, get the text
-		-- before the last dot.
-		return fname_components[#collection_components + 1]:match(
-			"(.*)%.[^%.]*"
-		)
-	else
-		-- if the file is nested deeper, the name of the directory immediately
-		-- below the root is the filetype.
-		return fname_components[#collection_components + 1]
-	end
+	-- if the file is nested, the name of the directory immediately below the
+	-- root is the filetype, otherwise it's the text before the last dot.
+	return rel_path:match("^([^/]+)/") or rel_path:match("^(.*)%.")
 end
 
 local function make_add_opts(opts)
@@ -147,8 +138,7 @@ local function normalize_opts(opts)
 end
 
 local function scopestring_to_filetypes(str)
-	local str_trimmed = str:gsub("^%s+", ""):gsub("%s+$", "")
-	return vim.split(str_trimmed, "%s*[.,]%s*")
+	return vim.split(vim.trim(str), "%s*[.,]%s*")
 end
 
 --- Notify the user that loading a snippet file failed

@@ -46,7 +46,7 @@ local function from_filetype_load(bufnr)
 	return vim.split(
 		vim.api.nvim_get_option_value("filetype", { buf = bufnr }),
 		".",
-		true
+		{ plain = true }
 	)
 end
 
@@ -70,7 +70,7 @@ local function extend_load_ft(extend_fts)
 		local fts = vim.split(
 			vim.api.nvim_get_option_value("filetype", { buf = bufnr }),
 			".",
-			true
+			{ plain = true }
 		)
 		local res = {}
 

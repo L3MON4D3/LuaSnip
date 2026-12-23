@@ -383,7 +383,7 @@ function ChoiceNode:insert_to_node_absolute(position)
 	if #position == 0 then
 		return self.absolute_position
 	end
-	local front = util.pop_front(position)
+	local front = table.remove(position, 1)
 	return self.choices[front]:insert_to_node_absolute(position)
 end
 

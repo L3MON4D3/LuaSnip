@@ -21,15 +21,8 @@ function Dictionary:set(path, value)
 end
 
 function Dictionary:get(path)
-	local current_table = self
-	for _, v in ipairs(path) do
-		if not current_table[v] then
-			return nil
-		end
-		current_table = current_table[v]
-	end
 	-- may not be a table.
-	return current_table
+	return vim.tbl_get(self, unpack(path))
 end
 
 function Dictionary:find_all(path, key)
