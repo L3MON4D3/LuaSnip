@@ -115,9 +115,38 @@ function M.write_notify(realpath)
 	end
 end
 
+--- Start notifying about changes of a path via libuv.
+--- @param path string
+--- @param callback uv.fs_event_start.callback
+--- @return uv.uv_fs_event_t? fs_event `nil` if the path can't be watched.
+--- @return string? err
+local function start_fs_event(path, callback)
+	local fs_event, err = uv.new_fs_event()
+	if not fs_event then
+		return nil, err
+	end
+	local success
+	success, err = fs_event:start(path, {}, callback)
+	if not success then
+		fs_event:close()
+		return nil, err
+	end
+	return fs_event
+end
+
+--- Stop notifications, and release the handle.
+--- @param watcher LuaSnip.FSWatcher.Tree|LuaSnip.FSWatcher.Path
+local function stop_fs_event(watcher)
+	if watcher.fs_event then
+		watcher.fs_event:stop()
+		watcher.fs_event:close()
+		watcher.fs_event = nil
+	end
+end
+
 --- @class LuaSnip.FSWatcher.Tree
 --- @field root string
---- @field fs_event userdata
+--- @field fs_event uv.uv_fs_event_t? Only set while monitoring via libuv.
 --- @field files {[string]: boolean}
 --- @field dir_watchers {[string]: LuaSnip.FSWatcher.Tree}
 --- @field removed boolean
@@ -132,19 +161,17 @@ local TreeWatcher_mt = {
 }
 
 function TreeWatcher:stop()
-	for _, child_watcher in ipairs(self.dir_watchers) do
+	for _, child_watcher in pairs(self.dir_watchers) do
 		child_watcher:stop()
 	end
 	self:stop_self()
 end
 
 function TreeWatcher:stop_self()
-	-- don't check which fs_event_providers were actually started, for both of
-	-- these it should not matter if they weren't.
 	self.stopped = true
 	self.send_notifications = false
 
-	self.fs_event:stop()
+	stop_fs_event(self)
 	-- will be removed from active_watchers/autocmd_watchers after the next event, but already won't receive it.
 end
 
@@ -176,13 +203,10 @@ function TreeWatcher:fs_event_callback(err, relpath, events)
 				return
 			end
 
-			local f_type
-			-- if there is a link to a directory, we are notified on changes!!
-			if path_stat.type == "link" then
-				f_type = uv.fs_stat(uv.fs_realpath(full_path))
-			else
-				f_type = path_stat.type
-			end
+			-- fs_stat follows links, so this is the type of the target if
+			-- there is a link. (we are notified on changes in directories
+			-- behind a link!!)
+			local f_type = path_stat.type
 
 			if f_type == "file" then
 				if self.files[relpath] then
@@ -218,14 +242,14 @@ function TreeWatcher:BufWritePost_callback(realpath)
 		return
 	end
 
-	if realpath:sub(1, #self.realpath_root) ~= self.realpath_root then
+	local root_relative = vim.fs.relpath(self.realpath_root, realpath)
+	if not root_relative or root_relative == "." then
 		-- not inside this root.
 		return
 	end
 
-	-- `#self.realpath_root+2`: remove root and path-separator.
 	local root_relative_components =
-		Path.components(realpath:sub(#self.realpath_root + 2))
+		vim.split(root_relative, "/", { plain = true })
 	local rel = root_relative_components[1]
 	if #root_relative_components == 1 then
 		-- wrote file.
@@ -268,15 +292,15 @@ function TreeWatcher:start()
 	if self.fs_event_providers.libuv then
 		-- does not work on nfs-drive, at least if it's edited from another
 		-- machine.
-		local success, err = self.fs_event:start(
+		local err
+		self.fs_event, err = start_fs_event(
 			self.root,
-			{},
-			function(err, relpath, events)
-				self:fs_event_callback(err, relpath, events)
+			function(cb_err, relpath, events)
+				self:fs_event_callback(cb_err, relpath, events)
 			end
 		)
 
-		if not success then
+		if not self.fs_event then
 			log_tree.error(
 				"Could not start libuv-monitor for path %s due to error %s",
 				self.root,
@@ -447,7 +471,6 @@ function M.tree(root, depth, callbacks, opts)
 
 	local o = setmetatable({
 		root = root,
-		fs_event = uv.new_fs_event(),
 		files = {},
 		dir_watchers = {},
 		-- removed: have not yet triggered the removed-callback.
@@ -502,7 +525,7 @@ end
 
 --- @class LuaSnip.FSWatcher.Path
 --- @field private path string
---- @field private fs_event userdata
+--- @field private fs_event uv.uv_fs_event_t? Only set while monitoring via libuv.
 --- @field private removed boolean
 --- @field private stopped boolean
 --- @field private send_notifications boolean
@@ -602,15 +625,15 @@ function PathWatcher:start()
 	if self.fs_event_providers.libuv then
 		-- does not work on nfs-drive, at least if it's edited from another
 		-- machine.
-		local success, err = self.fs_event:start(
+		local err
+		self.fs_event, err = start_fs_event(
 			self.path,
-			{},
-			function(err, relpath, events)
-				self:fs_event_callback(err, relpath, events)
+			function(cb_err, relpath, events)
+				self:fs_event_callback(cb_err, relpath, events)
 			end
 		)
 
-		if not success then
+		if not self.fs_event then
 			log_path.error(
 				"Could not start libuv-monitor for file %s due to error %s",
 				self.path,
@@ -650,12 +673,10 @@ function PathWatcher:start()
 end
 
 function PathWatcher:stop()
-	-- don't check which fs_event_providers were actually started, for both of
-	-- these it should not matter if they weren't.
 	self.stopped = true
 	self.send_notifications = false
 
-	self.fs_event:stop()
+	stop_fs_event(self)
 end
 
 --- Set up new watcher on a single path only.
@@ -672,7 +693,6 @@ function M.path(path, callbacks, opts)
 	--- @as LuaSnip.FSWatcher.Path
 	local o = setmetatable({
 		path = path,
-		fs_event = uv.new_fs_event(),
 		-- Don't send an initial remove-callback if the path does not yet
 		-- exist.
 		-- Always send add first, or send nothing.

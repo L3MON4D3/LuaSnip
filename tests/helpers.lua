@@ -465,10 +465,7 @@ end
 function M.scratch_edit(scratch_rel)
 	-- trigger BufWritePost.
 	exec(("edit %s/%s"):format(scratchdir_path, scratch_rel))
-
-	-- can replace with "write ++p" once we drop support for old versions.
-	M.scratch_mkdir(scratch_rel:gsub("%/[^%/]+$", ""))
-	exec(("write"):format(scratchdir_path, scratch_rel))
+	exec("write ++p")
 end
 
 function M.new_screen(...)

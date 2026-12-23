@@ -208,6 +208,69 @@ describe("fs_events", function()
 		}, exec_lua([[return {seen_files, seen_dirs, changed}]]))
 	end)
 
+	it("releases all libuv-handles when stopped.", function()
+		mkdir("a/1/2")
+		touch("a/1/b")
+
+		assert.eq(
+			{ 3, 0 },
+			exec_lua([[
+				local function n_handles()
+					local n = 0
+					vim.uv.walk(function(handle)
+						if handle:get_type() == "fs_event" and not handle:is_closing() then
+							n = n + 1
+						end
+					end)
+					return n
+				end
+				local before = n_handles()
+
+				local watcher = scratch_tree_watcher("a", 3, {}, {
+					lazy = false,
+					fs_event_providers = { libuv = true, autocmd = false }
+				})
+				local started = n_handles() - before
+				watcher:stop()
+				return { started, n_handles() - before }
+			]])
+		)
+	end)
+
+	it("stopping also stops watching subdirectories.", function()
+		mkdir("a/1")
+		touch("a/1/b")
+
+		exec_lua([[
+			changed = 0
+			watcher = scratch_tree_watcher("a", 3, {
+				change_file = function() changed = changed + 1 end
+			}, {lazy=false, fs_event_providers = {libuv = false, autocmd = true} } )
+		]])
+		edit("a/1/b")
+		assert.eq(1, exec_lua("return changed"))
+		exec_lua("watcher:stop()")
+		edit("a/1/b")
+		assert.eq(1, exec_lua("return changed"))
+	end)
+
+	it("ignores siblings whose name starts with the root.", function()
+		mkdir("a")
+		mkdir("a-old")
+
+		exec_lua([[
+			seen = {}
+			watcher = scratch_tree_watcher("a", 3, {
+				new_file = function(path) table.insert(seen, path) end,
+				new_dir = function(path) table.insert(seen, path) end,
+			}, {lazy=false, fs_event_providers = {libuv = false, autocmd = true} } )
+		]])
+		edit("a-b")
+		edit("a-old/c")
+		edit("a/c")
+		assert.eq({ "a/c" }, exec_lua("return seen"))
+	end)
+
 	it("libuv triggers change on overwriting existing entry.", function()
 		mkdir("a")
 		touch("a/a")
