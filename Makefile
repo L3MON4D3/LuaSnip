@@ -137,7 +137,6 @@ test: nvim install_jsregexp
 	export JSREGEXP005_ABS_PATH=$(JSREGEXP005_PATH); \
 	export JSREGEXP006_ABS_PATH=$(JSREGEXP006_PATH); \
 	export TEST_FILE=$(realpath ${TEST_FILE}); \
-	export LUASNIP_OVERRIDE_LOGPATH=$(PROJECT_ROOT); \
 	set -e; \
 	if ${TEST_013}; then "$(MAKE)" -C ${NVIM_0.13_PATH} -j; ./tests/run.sh ${NVIM_0.13_PATH_REL}; fi; \
 	if ${TEST_MASTER}; then "$(MAKE)" -C ${NVIM_MASTER_PATH} -j; ./tests/run.sh ${NVIM_MASTER_PATH_REL}; fi;

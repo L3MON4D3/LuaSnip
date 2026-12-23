@@ -284,15 +284,6 @@ end
 
 local function nop() end
 
-local function indx_of(t, v)
-	for i, value in ipairs(t) do
-		if v == value then
-			return i
-		end
-	end
-	return nil
-end
-
 local function ternary(cond, if_val, else_val)
 	if cond == true then
 		return if_val
@@ -411,7 +402,6 @@ return {
 	yes = yes,
 	reverse_lookup = reverse_lookup,
 	nop = nop,
-	indx_of = indx_of,
 	ternary = ternary,
 	pos_cmp = pos_cmp,
 	default_tbl_get = default_tbl_get,

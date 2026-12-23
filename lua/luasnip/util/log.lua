@@ -1,125 +1,84 @@
-local util = require("luasnip.util.util")
 local tbl = require("luasnip.util.table")
-
-local logpath = os.getenv("LUASNIP_OVERRIDE_LOGPATH") or vim.fn.stdpath("log")
-
--- just to be sure this dir exists.
-vim.fn.mkdir(logpath, "p", tonumber("700", 8))
-
-local log_location = logpath .. "/luasnip.log"
-local log_old_location = logpath .. "/luasnip.log.old"
-
-local luasnip_log_fd = vim.uv.fs_open(
-	log_location,
-	-- only append.
-	"a",
-	-- 420 = 0644
-	420
-)
-
-local function log_line_append(msg)
-	msg = msg:gsub("\n", "\n      | ")
-	vim.uv.fs_write(luasnip_log_fd, msg .. "\n")
-end
-
-if not luasnip_log_fd then
-	-- print a warning
-	print(
-		("LuaSnip: could not open log at %s. Not logging for this session."):format(
-			log_location
-		)
-	)
-	-- make log_line_append do nothing.
-	log_line_append = util.nop
-else
-	-- if log_fd found, check if log should be rotated.
-	local logsize = vim.uv.fs_fstat(luasnip_log_fd).size
-	if logsize > 10 * 2 ^ 20 then
-		-- logsize > 10MiB:
-		-- move log -> old log, start new log.
-		vim.uv.fs_rename(log_location, log_old_location)
-		luasnip_log_fd = vim.uv.fs_open(
-			log_location,
-			-- only append.
-			"a",
-			-- 420 = 0644
-			420
-		)
-	end
-end
 
 local M = {}
 
---- The file path we're currently logging into.
-function M.log_location()
-	return log_location
-end
 --- Time formatting for logs. Defaults to '%X'.
 M.time_fmt = "%X"
 
-local function make_log_level(level)
-	return function(msg)
-		log_line_append(
-			string.format("%s | %s | %s", level, os.date(M.time_fmt), msg)
+local level_names = {}
+for name, level in pairs(vim.log.levels) do
+	level_names[level] = name
+end
+
+--- Format `msg` with the remaining arguments.
+--- Tables are converted via `tostring`, which evaluates describe-objects.
+local function format_msg(msg, ...)
+	local args = tbl.pack(...)
+	for i = 1, args.n do
+		if type(args[i]) == "table" then
+			args[i] = tostring(args[i])
+		end
+	end
+	return msg:format(tbl.unpack(args))
+end
+
+-- all modules log into the same file, `stdpath("log")/luasnip.log`.
+local logger = vim.log.new({
+	name = "luasnip",
+	level = vim.log.levels.WARN,
+	format_func = function(min_level, level, module_name, msg, ...)
+		if level < min_level then
+			return nil
+		end
+
+		-- make sure that whatever code called for logging does not cause an
+		-- error.
+		local ok, formatted = pcall(format_msg, msg, ...)
+		if not ok then
+			formatted = ('error while formatting message "%s": %s'):format(
+				msg,
+				formatted
+			)
+		end
+
+		return ("[%s][%s] %s: %s\n"):format(
+			level_names[level],
+			os.date(M.time_fmt),
+			module_name,
+			(formatted:gsub("\n", "\n      | "))
 		)
-	end
+	end,
+})
+
+--- The file path we're currently logging into.
+function M.log_location()
+	return vim.fs.joinpath(vim.fn.stdpath("log"), "luasnip.log")
 end
 
-local log = {
-	error = make_log_level("ERROR"),
-	warn = make_log_level("WARN"),
-	info = make_log_level("INFO"),
-	debug = make_log_level("DEBUG"),
-}
-
--- functions copied directly by deepcopy.
--- will be initialized later on, by set_loglevel.
-local effective_log
-
--- levels sorted by importance, descending.
-local loglevels = { "error", "warn", "info", "debug" }
-
--- special key none disable all logging.
+--- Set the minimum level of messages that are logged.
+---@param target_level "error"|"warn"|"info"|"debug"|"none" `"none"` disables
+--- all logging.
 function M.set_loglevel(target_level)
-	local target_level_indx = util.indx_of(loglevels, target_level)
-	if target_level == "none" then
-		target_level_indx = 0
-	end
+	local level = target_level == "none" and vim.log.levels.OFF
+		or vim.log.levels[target_level:upper()]
+	assert(level, "invalid level!")
 
-	assert(target_level_indx ~= nil, "invalid level!")
-
-	-- reset effective loglevels, set those with importance higher than
-	-- target_level, disable (nop) those with lower.
-	effective_log = {}
-	for i = 1, target_level_indx do
-		effective_log[loglevels[i]] = log[loglevels[i]]
-	end
-	for i = target_level_indx + 1, #loglevels do
-		effective_log[loglevels[i]] = util.nop
-	end
+	logger:set_level(level)
 end
-
-local describe_key = {}
 
 local function mk_describe(f)
-	local wrapped_f = function(self)
-		return f(unpack(self.args))
-	end
+	local mt = {
+		__tostring = function(self)
+			return f(tbl.unpack(self))
+		end,
+	}
 	return function(...)
-		return {
-			args = { ... },
-			get = wrapped_f,
-			-- we want to be able to uniquely identify describe-objects, and the
-			-- simplest way (I think) is to set a unique key that is not known,
-			-- or even better, accessible by other modules.
-			[describe_key] = true,
-		}
+		return setmetatable(tbl.pack(...), mt)
 	end
-end
-local function is_describe(t)
-	return type(t) == "table" and t[describe_key] ~= nil
 end
 
+-- describe-objects can be passed to the log-functions, and are only evaluated
+-- if the message is actually logged.
 M.describe = {
 	node_buftext = mk_describe(function(node)
 		local from, to = node:get_buf_position()
@@ -148,57 +107,31 @@ M.describe = {
 	inspect = mk_describe(function(t, inspect_opts)
 		return vim.inspect(t, inspect_opts or {})
 	end),
-	traceback = mk_describe(function()
-		-- get position where log.debug is called with describe-object.
-		return debug.traceback("", 3)
-	end),
 }
 
-local function readable_format(msg, ...)
-	local args = tbl.pack(...)
-	for i, arg in ipairs(args) do
-		if is_describe(arg) then
-			args[i] = arg:get()
-		end
-	end
-	return msg:format(tbl.unpack(args))
-end
-
+--- Create log-functions for a module, these accept the same arguments as
+--- `string.format`.
+---@param module_name string prepended to all messages.
 function M.new(module_name)
 	local module_log = {}
-	for name, _ in pairs(log) do
+	for _, name in ipairs({ "error", "warn", "info", "debug" }) do
 		module_log[name] = function(msg, ...)
-			-- don't immediately get the referenced function, we'd like to
-			-- allow changing the loglevel on-the-fly.
-
-			-- also: make sure that whatever code called for logging does not
-			-- cause an error.
-			local ok, fmt_msg = pcall(readable_format, msg, ...)
-			if not ok then
-				effective_log.error(
-					('log: error while formatting or writing message "%s": %s'):format(
-						msg,
-						fmt_msg
-					)
-				)
-			end
-
-			effective_log[name](module_name .. ": " .. fmt_msg)
+			logger[name](module_name, msg, ...)
 		end
 	end
 	return module_log
 end
 
 function M.open()
-	vim.cmd.tabnew(vim.fn.fnameescape(log_location))
+	vim.cmd.tabnew(vim.fn.fnameescape(M.log_location()))
 end
 
--- to verify log is working.
+-- to verify log is working, regardless of the current loglevel.
 function M.ping()
-	log_line_append(("PONG  | pong! (%s)"):format(os.date()))
+	local level = logger:get_level()
+	logger:set_level(vim.log.levels.INFO)
+	logger.info("log", "pong! (%s)", os.date())
+	logger:set_level(level)
 end
-
--- set default-loglevel.
-M.set_loglevel("warn")
 
 return M

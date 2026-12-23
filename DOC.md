@@ -3693,15 +3693,14 @@ hints towards what is going wrong.
 
 The log is stored in `<vim.fn.stdpath("log")>/luasnip.log`, and can be opened by
 calling `ls.log.open()`. You can get the log path through
-`ls.log.log_location()`.
+`ls.log.log_location()`. The file is only created once there is something to
+log.
 The log level (granularity of reported events) can be adjusted by calling
-`ls.log.set_loglevel("error"|"warn"|"info"|"debug")`. `"debug"` has the highest
-granularity, `"error"` the lowest, the default is `"warn"`.
+`ls.log.set_loglevel("error"|"warn"|"info"|"debug"|"none")`. `"debug"` has the
+highest granularity, `"error"` the lowest, the default is `"warn"`. `"none"`
+disables logging.
 You can also adjust the datetime formatting through the `ls.log.time_fmt` variable. By default, it uses the `'%X'` formatting, which results in the full time (hour, minutes and seconds) being shown.
 
-Once this log grows too large (10MiB, currently not adjustable), it will be
-renamed to `luasnip.log.old`, and a new, empty log created in its place. If
-there already exists a `luasnip.log.old`, it will be deleted.
 
 `ls.log.ping()` can be used to verify the log is working correctly: it will
 print a short message to the log.
