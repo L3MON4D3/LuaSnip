@@ -4,6 +4,25 @@ local Screen = require("test.functional.ui.screen")
 local assert = ls_helpers.assert
 
 describe("RestoreNode", function()
+	it("expands tabs in its nodes.", function()
+		ls_helpers.clear()
+		ls_helpers.session_setup_luasnip()
+		exec_lua([[
+			vim.bo.expandtab = true
+			vim.bo.shiftwidth = 4
+		]])
+		feed("i    ")
+		assert.eq(
+			{ "    a   b" },
+			exec_lua([[
+				ls.snip_expand(s("trig", { r(1, "key", { t"a\tb" }) }))
+				return vim.api.nvim_buf_get_lines(0, 0, -1, false)
+			]])
+		)
+	end)
+end)
+
+describe("RestoreNode", function()
 	local screen
 
 	before_each(function()
