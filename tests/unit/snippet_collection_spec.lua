@@ -47,6 +47,30 @@ describe("snippet_collection.add/get", function()
 	end)
 end)
 
+describe("enqueued clean_invalidated", function()
+	it("runs once for each batch of requests", function()
+		ls_helpers.clear()
+		ls_helpers.session_setup_luasnip()
+
+		assert.eq(
+			2,
+			exec_lua([[
+				local collection = require("luasnip.session.snippet_collection")
+				local enqueueable = require("luasnip.session.enqueueable_operations")
+				local runs = 0
+				collection.clean_invalidated = function() runs = runs + 1 end
+				for _ = 1, 2 do
+					enqueueable.clean_invalidated()
+					enqueueable.clean_invalidated()
+					-- process scheduled callbacks.
+					vim.wait(0)
+				end
+				return runs
+			]])
+		)
+	end)
+end)
+
 describe("add_snippets invalidation", function()
 	-- apparently clear() needs to run before anything else...
 	ls_helpers.clear()
