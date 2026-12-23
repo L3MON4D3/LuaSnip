@@ -44,63 +44,42 @@ local function ast2luasnip_nodes(ast_nodes)
 	return fix_node_indices(nodes)
 end
 
+local function transform_func(ast)
+	return ast.transform and ast_utils.apply_transform(ast.transform) or util.id
+end
+
+local function is_empty(lines)
+	return #lines == 1 and lines[1] == ""
+end
+
 local function var_func(ast)
 	local varname = ast.name
-
-	local transform_func
-	if ast.transform then
-		transform_func = ast_utils.apply_transform(ast.transform)
-	else
-		transform_func = util.id
-	end
+	local transform = transform_func(ast)
 
 	return function(_, parent, _, variable_default)
 		local v = parent.snippet.env[varname]
-		local lines
-		if type(v) == "table" then
-			-- Avoid issues with empty vars
-			if #v > 0 then
-				lines = v
-			else
-				lines = { "" }
-			end
-		else
-			lines = { v }
-		end
-
-		-- quicker than checking `lines` in some way.
 		if not v then
 			-- the variable is not defined:
 			-- insert the variable's name as a placeholder.
 			return sNode.SN(nil, { iNode.I(1, varname) })
 		end
-		if #lines == 0 or (#lines == 1 and #lines[1] == 0) then
-			-- The variable is empty.
 
-			-- default passed as user_arg, rationale described in
-			-- types.VARIABLE-to_node_func.
-			if variable_default then
-				return variable_default
-			else
-				-- lines might still just be {} (#lines == 0).
-				lines = { "" }
-			end
+		local lines = util.to_string_table(v)
+		-- default passed as user_arg, rationale described in
+		-- types.VARIABLE-to_node_func.
+		if is_empty(lines) and variable_default then
+			return variable_default
 		end
 
 		-- v exists and has no default, return the (maybe modified) lines.
-		return sNode.SN(nil, { tNode.T(transform_func(lines)) })
+		return sNode.SN(nil, { tNode.T(transform(lines)) })
 	end
 end
 
 local function copy_func(tabstop)
-	local transform_func
-	if tabstop.transform then
-		transform_func = ast_utils.apply_transform(tabstop.transform)
-	else
-		transform_func = util.id
-	end
+	local transform = transform_func(tabstop)
 	return function(args)
-		return transform_func(args[1])
+		return transform(args[1])
 	end
 end
 
@@ -225,15 +204,7 @@ local to_node_funcs = {
 					return true
 				end
 
-				-- just wrap it for more uniformity.
-				if type(var_value) == "string" then
-					var_value = { var_value }
-				end
-
-				if
-					(#var_value == 1 and #var_value[1] == 0)
-					or #var_value == 0
-				then
+				if is_empty(util.to_string_table(var_value)) then
 					-- var is empty, default is inserted.
 					-- if no default, it's not interactive (an empty string is inserted).
 					return default and default:is_interactive()
