@@ -184,23 +184,22 @@ for name, _ in pairs(lazy_vars) do
 	end
 end
 
-local _is_table = {
+local multiline_vars = {
 	TM_SELECTED_TEXT = true,
 	SELECT_RAW = true,
 	SELECT_DEDENT = true,
+	LS_SELECT_RAW = true,
+	LS_SELECT_DEDENT = true,
+	-- set by treesitter-postfix, just like LS_TSCAPTURE_*.
+	-- LS_TSDATA is not listed on purpose: it is not a list of lines, and the
+	-- documentation recommends detecting static evaluation via
+	-- `type(env.LS_TSDATA) == "string"`.
+	LS_TSMATCH = true,
 }
 
 return {
-	is_table = function(key)
-		-- variables generated at runtime by treesitter-postfix.
-		if
-			key:match("LS_TSCAPTURE_.*")
-			or key == "LS_TSPOSTFIX_MATCH"
-			or key == "LS_TSPOSTFIX_DATA"
-		then
-			return true
-		end
-		return _is_table[key] or false
+	multiline_vars = function(key)
+		return multiline_vars[key] or vim.startswith(key, "LS_TSCAPTURE_")
 	end,
 	vars = lazy_vars,
 	init = eager_vars,

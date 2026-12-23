@@ -129,6 +129,30 @@ describe("luasnip.util.environ", function()
 		end)
 	end
 
+	it("knows which builtin variables are multiline", function()
+		assert.eq(
+			{ true, true, true, true, false, false },
+			exec_lua([[
+				local Environ = require("luasnip.util.environ")
+				return vim.tbl_map(Environ.is_table, {
+					"TM_SELECTED_TEXT",
+					"LS_SELECT_DEDENT",
+					"LS_TSMATCH",
+					"LS_TSCAPTURE_PREFIX",
+					"LS_TSDATA",
+					"TM_FILENAME",
+				})
+			]])
+		)
+		-- the dummy-env used for docstrings has to match.
+		assert.eq(
+			{ "$TM_SELECTED_TEXT" },
+			exec_lua(
+				[[return require("luasnip.util.environ").fake().TM_SELECTED_TEXT]]
+			)
+		)
+	end)
+
 	check_not_empty("Has builtin namespace var", [[]], "CURRENT_YEAR")
 	check_not_empty(
 		"Has a builtin namespace var without _ in its name",
