@@ -5,7 +5,6 @@ local ext_util = require("luasnip.util.ext_opts")
 local node_util = require("luasnip.nodes.util")
 local types = require("luasnip.util.types")
 local events = require("luasnip.util.events")
-local mark = require("luasnip.util.mark").mark
 local Environ = require("luasnip.util.environ")
 local session = require("luasnip.session")
 local dict = require("luasnip.util.dict")
@@ -762,13 +761,7 @@ function Snippet:trigger_expand(current_node, pos_id, env, indent_nodes)
 	self.env = env
 	self:subsnip_init()
 
-	self:init_positions({})
-	self:init_insert_positions({})
-
-	self:make_args_absolute()
-
-	self:set_dependents()
-	self:set_argnodes(self.dependents_dict)
+	self:init_all_positions({}, {})
 
 	-- at this point `stored` contains the snippetNodes that will actually
 	-- be used, indent them once here.
@@ -882,17 +875,7 @@ end
 
 function Snippet:put_initial(pos)
 	for _, node in ipairs(self.nodes) do
-		-- save pos to compare to later.
-		local old_pos = vim.deepcopy(pos)
-		node:put_initial(pos)
-
-		-- correctly set extmark for node.
-		-- does not modify ext_opts[node.type].
-		local mark_opts = vim.tbl_extend("keep", {
-			right_gravity = false,
-			end_right_gravity = false,
-		}, node:get_passive_ext_opts())
-		node.mark = mark(old_pos, pos, mark_opts)
+		node:put_initial_with_mark(pos)
 	end
 	self.visible = true
 end
@@ -938,13 +921,7 @@ function Snippet:fake_expand(opts)
 
 	self:subsnip_init()
 
-	self:init_positions({})
-	self:init_insert_positions({})
-
-	self:make_args_absolute()
-
-	self:set_dependents()
-	self:set_argnodes(self.dependents_dict)
+	self:init_all_positions({}, {})
 
 	self:static_init()
 
@@ -1074,6 +1051,18 @@ function Snippet:make_args_absolute()
 	end
 end
 
+-- set the positions of this snippet(Node) and all of its children, and make
+-- argnodes and their dependents available in the dependents_dict.
+function Snippet:init_all_positions(position, insert_position)
+	self:init_positions(position)
+	self:init_insert_positions(insert_position)
+
+	self:make_args_absolute()
+
+	self:set_dependents()
+	self:set_argnodes(self.snippet.dependents_dict)
+end
+
 function Snippet:input_enter(_, dry_run)
 	if dry_run then
 		dry_run.active[self] = true
@@ -1123,11 +1112,7 @@ function Snippet:jump_into(dir, no_move, dry_run)
 	if self:is_active(dry_run) then
 		self:input_leave(no_move, dry_run)
 
-		if dir == 1 then
-			return self.next:jump_into(dir, no_move, dry_run)
-		else
-			return self.prev:jump_into(dir, no_move, dry_run)
-		end
+		return self:neighbour(dir):jump_into(dir, no_move, dry_run)
 	else
 		self:input_enter(no_move, dry_run)
 
@@ -1510,14 +1495,7 @@ end
 
 function Snippet:put(pos)
 	--- Put text-content of snippet into buffer and set marks.
-	local old_pos = vim.deepcopy(pos)
-	self:put_initial(pos)
-
-	local mark_opts = vim.tbl_extend("keep", {
-		right_gravity = false,
-		end_right_gravity = false,
-	}, self:get_passive_ext_opts())
-	self.mark = mark(old_pos, pos, mark_opts)
+	self:put_initial_with_mark(pos)
 
 	-- The start_nodes' marks should stay at the beginning of the snippet, only
 	-- the first mark is needed.

@@ -1,13 +1,11 @@
-local DynamicNode = require("luasnip.nodes.node").Node:new()
-local util = require("luasnip.util.util")
+local SnippetContainer =
+	require("luasnip.nodes.snippetContainer").SnippetContainer
+local DynamicNode = SnippetContainer:new()
 local node_util = require("luasnip.nodes.util")
-local Node = require("luasnip.nodes.node").Node
 local types = require("luasnip.util.types")
-local events = require("luasnip.util.events")
 local FunctionNode = require("luasnip.nodes.functionNode").FunctionNode
 local SnippetNode = require("luasnip.nodes.snippet").SN
 local extend_decorator = require("luasnip.util.extend_decorator")
-local mark = require("luasnip.util.mark").mark
 local log = require("luasnip.util.log").new("dynamicNode")
 local describe = require("luasnip.util.log").describe
 local session = require("luasnip.session")
@@ -23,35 +21,10 @@ local function D(pos, fn, args, opts)
 		mark = nil,
 		user_args = opts.user_args or {},
 		snippetstring_args = opts.snippetstring_args or false,
-		dependents = {},
 		active = false,
 	}, opts)
 end
 extend_decorator.register(D, { arg_indx = 4 })
-
-function DynamicNode:input_enter(_, dry_run)
-	if dry_run then
-		dry_run.active[self] = true
-		return
-	end
-
-	self.visited = true
-	self.active = true
-	self.mark:update_opts(self.ext_opts.active)
-
-	self:event(events.enter)
-end
-
-function DynamicNode:input_leave(_, dry_run)
-	if dry_run then
-		dry_run.active[self] = false
-		return
-	end
-	self:event(events.leave)
-
-	self.active = false
-	self.mark:update_opts(self:get_passive_ext_opts())
-end
 
 function DynamicNode:get_static_text()
 	if self.static_snip then
@@ -90,62 +63,39 @@ function DynamicNode:put_initial(pos)
 	if self.snip then
 		-- position might (will probably!!) still have changed, so update it
 		-- here too (as opposed to only in update).
-		self.snip:init_positions(self.snip_absolute_position)
-		self.snip:init_insert_positions(self.snip_absolute_insert_position)
-
-		self.snip:make_args_absolute()
-
-		self.snip:set_dependents()
-		self.snip:set_argnodes(self.parent.snippet.dependents_dict)
-
-		local old_pos = vim.deepcopy(pos)
-		self.snip:put_initial(pos)
-		local mark_opts = vim.tbl_extend("keep", {
-			right_gravity = false,
-			end_right_gravity = false,
-		}, self.snip:get_passive_ext_opts())
-		self.snip.mark = mark(old_pos, pos, mark_opts)
+		self:init_snip_positions(self.snip)
+		self.snip:put_initial_with_mark(pos)
 	end
 	self.visible = true
-end
-
-function DynamicNode:indent(_) end
-
-function DynamicNode:expand_tabs(_) end
-
-function DynamicNode:jump_into(dir, no_move, dry_run)
-	-- init dry_run-state for this node.
-	self:init_dry_run_active(dry_run)
-
-	if self:is_active(dry_run) then
-		self:input_leave(no_move, dry_run)
-
-		if dir == 1 then
-			return self.next:jump_into(dir, no_move, dry_run)
-		else
-			return self.prev:jump_into(dir, no_move, dry_run)
-		end
-	else
-		self:input_enter(no_move, dry_run)
-
-		if self.snip then
-			return self.snip:jump_into(dir, no_move, dry_run)
-		else
-			-- this will immediately enter and leave, but IMO that's expected
-			-- behaviour.
-			self:input_leave(no_move, dry_run)
-			if dir == 1 then
-				return self.next:jump_into(dir, no_move, dry_run)
-			else
-				return self.prev:jump_into(dir, no_move, dry_run)
-			end
-		end
-	end
 end
 
 function DynamicNode:jump_into_snippet(no_move)
 	self.active = false
 	return self:jump_into(1, no_move, false)
+end
+
+-- insert `snip` into this node, which has to be empty and focused.
+function DynamicNode:put_snip(snip)
+	snip.mark = self.mark:copy_pos_gravs(snip:get_passive_ext_opts())
+
+	local from, to = self.mark:pos_begin_end_raw()
+	-- inserts nodes with extmarks false,false
+	snip:put_initial(from)
+	-- adjust gravity in left side of snippet, such that it matches the current
+	-- gravity of self.
+	snip:subtree_set_pos_rgrav(to, -1, true)
+
+	-- set snip before update_restore, since update_restore involves
+	-- calling `focus`, and that needs `snip` to be set.
+	-- If it is not set, snip is not reachable via get_nodes_between.
+	-- (TODO: This is pretty bad, have to rethink design sometime).
+	self.snip = snip
+
+	-- Update, tbh no idea how that could come in handy, but should be done.
+	-- Both this and updating the dependents of this node are needed, because
+	-- - a node could only depend on nodes outside of snip
+	-- - a node outside of snip could depend on one inside of snip
+	snip:update_restore()
 end
 
 function DynamicNode:update()
@@ -217,28 +167,8 @@ function DynamicNode:update()
 
 	self.last_args = str_args
 
-	-- act as if snip is directly inside parent.
-	tmp.parent = self.parent
-	tmp.indx = self.indx
-
-	tmp.next = self
-	tmp.prev = self
-
-	tmp.snippet = self.parent.snippet
-
-	tmp:resolve_child_ext_opts()
-	tmp:resolve_node_ext_opts()
-	tmp:subsnip_init()
-
 	tmp.dynamicNode = self
-
-	tmp:init_positions(self.snip_absolute_position)
-	tmp:init_insert_positions(self.snip_absolute_insert_position)
-
-	tmp:make_args_absolute()
-
-	tmp:set_dependents()
-	tmp:set_argnodes(self.parent.snippet.dependents_dict)
+	self:adopt_snip(tmp)
 
 	if vim.bo.expandtab then
 		tmp:expand_tabs(vim.fn.shiftwidth(), #self.parent.indentstr)
@@ -249,29 +179,12 @@ function DynamicNode:update()
 	-- focus and then set snippetNode-gravity => make sure that
 	-- snippetNode-extmark is shifted correctly.
 	self:focus()
-
-	tmp.mark =
-		self.mark:copy_pos_gravs(vim.deepcopy(tmp:get_passive_ext_opts()))
-
-	local from, to = self.mark:pos_begin_end_raw()
-	-- inserts nodes with extmarks false,false
-	tmp:put_initial(from)
+	self:put_snip(tmp)
 	log.debug(
 		"content of %s after update: %s.",
 		describe.node(self),
 		describe.node_buftext(self)
 	)
-	-- adjust gravity in left side of snippet, such that it matches the current
-	-- gravity of self.
-	tmp:subtree_set_pos_rgrav(to, -1, true)
-
-	self.snip = tmp
-
-	-- Update, tbh no idea how that could come in handy, but should be done.
-	-- Both are needed, because
-	-- - a node could only depend on nodes outside of tmp
-	-- - a node outside of tmp could depend on one inside of tmp
-	tmp:update_restore()
 
 	-- update nodes that depend on this dynamicNode, nodes that are parents
 	-- (and thus have changed text after this update), and all of the
@@ -334,31 +247,9 @@ function DynamicNode:update_static()
 	end
 	self.last_static_args = str_args
 
-	-- act as if snip is directly inside parent.
-	tmp.parent = self.parent
-	tmp.indx = self.indx
 	tmp.pos = self.pos
-
-	tmp.next = self
-	tmp.prev = self
-
-	-- doesn't matter here, but they'll have to be set.
-	tmp.ext_opts = self.parent.ext_opts
-	tmp.snippet = self.parent.snippet
-
 	tmp.dynamicNode = self
-
-	tmp:resolve_child_ext_opts()
-	tmp:resolve_node_ext_opts()
-	tmp:subsnip_init()
-
-	tmp:init_positions(self.snip_absolute_position)
-	tmp:init_insert_positions(self.snip_absolute_insert_position)
-
-	tmp:make_args_absolute()
-
-	tmp:set_dependents()
-	tmp:set_argnodes(self.parent.snippet.dependents_dict)
+	self:adopt_snip(tmp)
 
 	-- do not expand tabs!! This is only necessary if the snippet is inserted
 	-- in a buffer, some information is lost if tabs (indent) is replaced with
@@ -392,21 +283,6 @@ function DynamicNode:exit()
 	self.active = false
 end
 
-function DynamicNode:set_ext_opts(name)
-	Node.set_ext_opts(self, name)
-
-	-- might not have been generated (missing nodes).
-	if self.snip and self.snip.visible then
-		self.snip:set_ext_opts(name)
-	end
-end
-
-function DynamicNode:store()
-	if self.snip then
-		self.snip:store()
-	end
-end
-
 function DynamicNode:update_restore()
 	-- only restore snippet if arg-values still match.
 	local args = self:get_args()
@@ -418,36 +294,13 @@ function DynamicNode:update_restore()
 		and not self.snip.visible
 		and vim.deep_equal(str_args, self.last_args)
 	then
-		local tmp = self.snip
-
 		-- position might (will probably!!) still have changed, so update it
 		-- here too (as opposed to only in update).
-		tmp:init_positions(self.snip_absolute_position)
-		tmp:init_insert_positions(self.snip_absolute_insert_position)
-
-		tmp:make_args_absolute()
-
-		tmp:set_dependents()
-		tmp:set_argnodes(self.parent.snippet.dependents_dict)
+		self:init_snip_positions(self.snip)
 
 		-- also focuses node, and sets own extmarks false,true
 		self:set_text_raw({ "" })
-		tmp.mark =
-			self.mark:copy_pos_gravs(vim.deepcopy(tmp:get_passive_ext_opts()))
-
-		local from, to = self.mark:pos_begin_end_raw()
-		tmp:put_initial(from)
-		-- adjust gravity in left side of snippet, such that it matches the current
-		-- gravity of self.
-		tmp:subtree_set_pos_rgrav(to, -1, true)
-
-		-- set snip before update_restore, since update_restore involves
-		-- calling `focus`, and that needs `snip` to be set.
-		-- If it is not set, tmp is not reachable via get_nodes_between.
-		-- (TODO: This is pretty bad, have to rethink design sometime).
-		self.snip = tmp
-
-		tmp:update_restore()
+		self:put_snip(self.snip)
 	else
 		log.debug(
 			"update_restore: rejecting stored data of %s (has snip: %s, snip is visible: %s, old args: %s, new args: %s)",
@@ -461,40 +314,6 @@ function DynamicNode:update_restore()
 	end
 end
 
-function DynamicNode:find_node(predicate, opts)
-	if self.snip then
-		if predicate(self.snip) then
-			return self.snip
-		else
-			return self.snip:find_node(predicate, opts)
-		end
-	end
-	return nil
-end
-
-function DynamicNode:insert_to_node_absolute(position)
-	if #position == 0 then
-		return self.absolute_position
-	end
-	return self.snip and self.snip:insert_to_node_absolute(position)
-end
-
-function DynamicNode:init_insert_positions(position_so_far)
-	Node.init_insert_positions(self, position_so_far)
-	self.snip_absolute_insert_position =
-		vim.deepcopy(self.absolute_insert_position)
-	-- nodes of current snippet should have a 0 before.
-	self.snip_absolute_insert_position[#self.snip_absolute_insert_position + 1] =
-		0
-end
-
-function DynamicNode:init_positions(position_so_far)
-	Node.init_positions(self, position_so_far)
-	self.snip_absolute_position = vim.deepcopy(self.absolute_position)
-	-- Reach current snippet as snip_absolute_position..0.
-	self.snip_absolute_position[#self.snip_absolute_position + 1] = 0
-end
-
 DynamicNode.make_args_absolute = FunctionNode.make_args_absolute
 DynamicNode.set_dependents = FunctionNode.set_dependents
 
@@ -504,20 +323,6 @@ function DynamicNode:resolve_position(position, static)
 		return self.static_snip
 	else
 		return self.snip
-	end
-end
-
-function DynamicNode:subtree_set_pos_rgrav(pos, direction, rgrav)
-	self.mark:set_rgrav(-direction, rgrav)
-	if self.snip and self.snip.visible then
-		self.snip:subtree_set_pos_rgrav(pos, direction, rgrav)
-	end
-end
-
-function DynamicNode:subtree_set_rgrav(rgrav)
-	self.mark:set_rgravs(rgrav, rgrav)
-	if self.snip and self.snip.visible then
-		self.snip:subtree_set_rgrav(rgrav)
 	end
 end
 
@@ -540,13 +345,6 @@ function DynamicNode:subtree_do(opts)
 		end
 	end
 	opts.post(self)
-end
-
-function DynamicNode:subtree_leave_entered()
-	if self.active then
-		self.snip:subtree_leave_entered()
-		self:input_leave()
-	end
 end
 
 return {

@@ -3,7 +3,6 @@ local util = require("luasnip.util.util")
 local node_util = require("luasnip.nodes.util")
 local types = require("luasnip.util.types")
 local events = require("luasnip.util.events")
-local mark = require("luasnip.util.mark").mark
 local session = require("luasnip.session")
 local sNode = require("luasnip.nodes.snippet").SN
 local extend_decorator = require("luasnip.util.extend_decorator")
@@ -146,16 +145,7 @@ function ChoiceNode:make_args_absolute()
 end
 
 function ChoiceNode:put_initial(pos)
-	local old_pos = vim.deepcopy(pos)
-
-	self.active_choice:put_initial(pos)
-
-	local mark_opts = vim.tbl_extend("keep", {
-		right_gravity = false,
-		end_right_gravity = false,
-	}, self.active_choice:get_passive_ext_opts())
-
-	self.active_choice.mark = mark(old_pos, pos, mark_opts)
+	self.active_choice:put_initial_with_mark(pos)
 	self.visible = true
 end
 
@@ -221,11 +211,7 @@ function ChoiceNode:jump_into(dir, no_move, dry_run)
 	if self:is_active(dry_run) then
 		self:input_leave(no_move, dry_run)
 
-		if dir == 1 then
-			return self.next:jump_into(dir, no_move, dry_run)
-		else
-			return self.prev:jump_into(dir, no_move, dry_run)
-		end
+		return self:neighbour(dir):jump_into(dir, no_move, dry_run)
 	else
 		self:input_enter(no_move, dry_run)
 
@@ -290,9 +276,8 @@ function ChoiceNode:set_choice(choice, current_node, cursor_restore_data)
 
 	self.active_choice = choice
 
-	self.active_choice.mark = self.mark:copy_pos_gravs(
-		vim.deepcopy(self.active_choice:get_passive_ext_opts())
-	)
+	self.active_choice.mark =
+		self.mark:copy_pos_gravs(self.active_choice:get_passive_ext_opts())
 
 	-- re-init positions for child-restoreNodes (they will update their
 	-- children in put_initial, but their own position has to be changed here).

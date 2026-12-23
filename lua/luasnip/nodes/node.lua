@@ -5,6 +5,7 @@ local ext_util = require("luasnip.util.ext_opts")
 local events = require("luasnip.util.events")
 local key_indexer = require("luasnip.nodes.key_indexer")
 local types = require("luasnip.util.types")
+local mark = require("luasnip.util.mark").mark
 local opt_args = require("luasnip.nodes.optional_arg")
 local snippet_string = require("luasnip.nodes.util.snippet_string")
 local log = require("luasnip.util.log").new("node")
@@ -79,6 +80,20 @@ function Node:put_initial(pos)
 	self.visible = true
 end
 
+-- insert text of this node at `pos`, and create its mark.
+-- `pos` is moved behind the inserted text.
+function Node:put_initial_with_mark(pos)
+	local pos_begin = vim.deepcopy(pos)
+	self:put_initial(pos)
+
+	-- does not modify ext_opts[node.type].
+	local mark_opts = vim.tbl_extend("keep", {
+		right_gravity = false,
+		end_right_gravity = false,
+	}, self:get_passive_ext_opts())
+	self.mark = mark(pos_begin, pos, mark_opts)
+end
+
 function Node:input_enter(_, _)
 	self.visited = true
 	self.mark:update_opts(self.ext_opts.active)
@@ -112,21 +127,19 @@ function Node:jump_into(_, no_move, dry_run)
 	return self
 end
 
+-- the node after (dir=1) or before (dir=-1) this one in jump-order, may be nil.
+function Node:neighbour(dir)
+	if dir == 1 then
+		return self.next
+	else
+		return self.prev
+	end
+end
+
 function Node:jump_from(dir, no_move, dry_run)
 	self:input_leave(no_move, dry_run)
-	if dir == 1 then
-		if self.next then
-			return self.next:jump_into(dir, no_move, dry_run)
-		else
-			return nil
-		end
-	else
-		if self.prev then
-			return self.prev:jump_into(dir, no_move, dry_run)
-		else
-			return nil
-		end
-	end
+	local neighbour = self:neighbour(dir)
+	return neighbour and neighbour:jump_into(dir, no_move, dry_run)
 end
 
 function Node:jumpable(dir)
