@@ -138,4 +138,15 @@ describe("luasnip.util.Path.normalize_nonexisting", function()
 			)
 		end)
 	end
+
+	it("expand_tabs aligns text by display-width", function()
+		assert.eq(
+			{ "    a   b", "  éé    b", "  字    b" },
+			exec_lua([[
+				return require("luasnip.util.util").expand_tabs(
+					{ "\ta\tb", "  éé\tb", "  字\tb" }, 4, 0
+				)
+			]])
+		)
+	end)
 end)

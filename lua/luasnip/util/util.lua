@@ -69,16 +69,10 @@ local function expand_tabs(text, tabwidth, parent_indent_displaycolumns)
 			-- if no tab found, sub till end (ie. -1).
 			new_line = new_line .. line:sub(start_indx, (tab_indx or 0) - 1)
 			if tab_indx then
-				-- #new_line is index of this tab in new_line.
+				local tab_column = parent_indent_displaycolumns
+					+ vim.api.nvim_strwidth(new_line)
 				new_line = new_line
-					.. string.rep(
-						" ",
-						tabwidth
-							- (
-								(parent_indent_displaycolumns + #new_line)
-								% tabwidth
-							)
-					)
+					.. (" "):rep(tabwidth - tab_column % tabwidth)
 			else
 				-- reached end of string.
 				break
