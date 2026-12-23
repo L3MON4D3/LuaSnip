@@ -405,24 +405,13 @@ local function get_manifests(paths)
 	end
 
 	local manifest_paths = {}
-	for _, dir in ipairs(paths) do
+	for _, dir in ipairs(loader_util.resolve_root_paths(paths)) do
 		-- prefer package.json if both exist.
-		local manifest = vim.iter({ "package.json", "package.jsonc" })
-			:map(function(name)
-				return loader_util.expand_path(dir .. "/" .. name)
-			end)
-			:find(function(path)
-				return vim.uv.fs_stat(path) ~= nil
-			end)
-
-		if manifest then
-			table.insert(manifest_paths, manifest)
-		else
-			log.warn(
-				"Could not find package.json(c) in path %s (expanded to %s).",
-				dir,
-				loader_util.expand_path(dir)
-			)
+		for _, name in ipairs({ "/package.json", "/package.jsonc" }) do
+			if vim.uv.fs_stat(dir .. name) then
+				table.insert(manifest_paths, dir .. name)
+				break
+			end
 		end
 	end
 
@@ -440,12 +429,9 @@ end
 ---@return string[]
 local function get_lazy_manifests(paths)
 	local lazy_manifest_paths = {}
-	for _, dir in ipairs(paths) do
-		local absolute_dir =
-			loader_util.guess_realpath(loader_util.expand_path(dir))
-
-		table.insert(lazy_manifest_paths, absolute_dir .. "/package.json")
-		table.insert(lazy_manifest_paths, absolute_dir .. "/package.jsonc")
+	for _, dir in ipairs(loader_util.resolve_lazy_root_paths(paths)) do
+		table.insert(lazy_manifest_paths, dir .. "/package.json")
+		table.insert(lazy_manifest_paths, dir .. "/package.jsonc")
 	end
 
 	return lazy_manifest_paths

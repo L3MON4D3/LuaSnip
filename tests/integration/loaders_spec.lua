@@ -1156,4 +1156,21 @@ describe("loaders:", function()
 			{2:-- INSERT --}                                      |]],
 		})
 	end)
+
+	it("vscode loads each package only once.", function()
+		local dir = os.getenv("LUASNIP_SOURCE") .. "/tests/data/vscode-snippets"
+		assert.eq(
+			1,
+			exec_lua(
+				[[
+					local dir = ...
+					require("luasnip.loaders.from_vscode").load({
+						paths = { dir, dir .. "/", dir .. "/../vscode-snippets" }
+					})
+					return #require("luasnip.loaders.data").vscode_package_collections
+				]],
+				dir
+			)
+		)
+	end)
 end)
