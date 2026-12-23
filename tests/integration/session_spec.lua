@@ -32,6 +32,28 @@ describe("api", function()
 
 		assert.is_false(exec_lua("return ls.session.jump_active"))
 	end)
+
+	it("forgets the snippets of a deleted buffer.", function()
+		ls_helpers.clear()
+		ls_helpers.session_setup_luasnip()
+		exec("edit deleted_buffer")
+		exec_lua([[
+			ls.snip_expand(s("trig", { c(1, { t"a", t"b" }) }))
+			assert(ls.choice_active())
+		]])
+		exec("bdelete! | edit deleted_buffer")
+
+		assert.eq(
+			{ false, false, 0 },
+			exec_lua([[
+				return {
+					ls.get_active_snip() ~= nil,
+					ls.choice_active(),
+					#ls.session.snippet_roots[vim.api.nvim_get_current_buf()],
+				}
+			]])
+		)
+	end)
 end)
 
 describe("session", function()

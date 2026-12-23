@@ -116,12 +116,11 @@ c = {
 				)
 			end)
 		end
-		-- Remove buffers' nodes on deletion+wipeout.
+		-- Remove buffers' nodes and snippets on deletion+wipeout.
 		ls_autocmd({ "BufDelete", "BufWipeout" }, function(event)
-			local current_nodes = require("luasnip").session.current_nodes
-			if current_nodes then
-				current_nodes[event.buf] = nil
-			end
+			session.current_nodes[event.buf] = nil
+			session.active_choice_nodes[event.buf] = nil
+			session.snippet_roots[event.buf] = nil
 		end)
 		if session.config.enable_autosnippets then
 			ls_autocmd("InsertCharPre", function()
