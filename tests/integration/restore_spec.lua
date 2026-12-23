@@ -565,4 +565,30 @@ describe("RestoreNode", function()
   ]],
 		})
 	end)
+
+	it(
+		"get_current_choices works before the restoreNode is visited.",
+		function()
+			exec_lua([[
+			ls.snip_expand(s("trig", {
+				c(1, {
+					t"a",
+					r(nil, "direct", i(1, "b")),
+					{ t"c", r(1, "in_table", {
+						i(1, "d"),
+						f(function(args) return args[1] end, {1})
+					}) },
+				}),
+			}))
+		]])
+			local choices = { "a", "${${1:b}}", "${c${${1:d}}}" }
+			assert.eq(choices, exec_lua("return ls.get_current_choices()"))
+
+			-- the restoreNodes still work.
+			exec_lua("ls.change_choice(2)")
+			feed("e")
+			exec_lua("ls.change_choice(1) ls.change_choice(-1)")
+			assert.eq("cee", exec_lua("return vim.api.nvim_get_current_line()"))
+		end
+	)
 end)

@@ -75,10 +75,20 @@ function RestoreNode:update()
 	self.snip:update()
 end
 
+-- *_static-methods can use the stored snippet, since they don't require
+-- the snip to actually be inside the restoreNode.
+function RestoreNode:get_stored_snip()
+	local snip = self.parent.snippet.stored[self.key]
+	if not snip.ext_opts then
+		-- not yet initialized, this restoreNode is in a choice that was not
+		-- visited so far.
+		self:init_snip(snip)
+	end
+	return snip
+end
+
 function RestoreNode:update_static()
-	-- *_static-methods can use the stored snippet, since they don't require
-	-- the snip to actually be inside the restoreNode.
-	self.parent.snippet.stored[self.key]:update_static()
+	self:get_stored_snip():update_static()
 end
 
 function RestoreNode:static_init()
@@ -93,15 +103,14 @@ end
 function RestoreNode:get_static_text()
 	-- cache static_text, no need to recalculate function.
 	if not self.static_text then
-		self.static_text =
-			self.parent.snippet.stored[self.key]:get_static_text()
+		self.static_text = self:get_stored_snip():get_static_text()
 	end
 	return self.static_text
 end
 
 function RestoreNode:get_docstring()
 	if not self.docstring then
-		self.docstring = self.parent.snippet.stored[self.key]:get_docstring()
+		self.docstring = self:get_stored_snip():get_docstring()
 	end
 	return self.docstring
 end
