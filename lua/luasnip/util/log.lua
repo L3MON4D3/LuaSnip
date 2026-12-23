@@ -1,16 +1,10 @@
 local util = require("luasnip.util.util")
 local tbl = require("luasnip.util.table")
 
-logpath = vim.fn.stdpath("log")
-
-local override_logpath = os.getenv("LUASNIP_OVERRIDE_LOGPATH")
-if override_logpath then
-	logpath = override_logpath
-end
+local logpath = os.getenv("LUASNIP_OVERRIDE_LOGPATH") or vim.fn.stdpath("log")
 
 -- just to be sure this dir exists.
--- 448 = 0700
-vim.loop.fs_mkdir(logpath, 448)
+vim.fn.mkdir(logpath, "p", tonumber("700", 8))
 
 local log_location = logpath .. "/luasnip.log"
 local log_old_location = logpath .. "/luasnip.log.old"
@@ -58,7 +52,7 @@ local M = {}
 
 --- The file path we're currently logging into.
 function M.log_location()
-	return logpath
+	return log_location
 end
 --- Time formatting for logs. Defaults to '%X'.
 M.time_fmt = "%X"
@@ -196,7 +190,7 @@ function M.new(module_name)
 end
 
 function M.open()
-	vim.cmd(("tabnew %s"):format(log_location))
+	vim.cmd.tabnew(vim.fn.fnameescape(log_location))
 end
 
 -- to verify log is working.
