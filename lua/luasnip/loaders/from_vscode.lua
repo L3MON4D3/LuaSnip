@@ -392,46 +392,38 @@ function Collection:do_lazy_load(ft)
 	end
 end
 
-local function get_rtp_paths()
-	return vim.list_extend(
-		-- would be very surprised if this yields duplicates :D
-		vim.api.nvim_get_runtime_file("package.json", true),
-		vim.api.nvim_get_runtime_file("package.jsonc", true)
-	)
-end
-
 --- Generate list of manifest-paths from list of directory-paths.
---- If nil, search rtp.
---- If a given directory, or the mani
----
---- @param paths string|table? List of existing directories. If nil, search runtimepath.
----@return string[] manifest_paths
+--- @param paths string[]? List of existing directories. If nil, search runtimepath.
+--- @return string[] manifest_paths
 local function get_manifests(paths)
+	if not paths then
+		return vim.list_extend(
+			-- would be very surprised if this yields duplicates :D
+			vim.api.nvim_get_runtime_file("package.json", true),
+			vim.api.nvim_get_runtime_file("package.jsonc", true)
+		)
+	end
+
 	local manifest_paths = {}
-	-- list of paths to crawl for loading (could be a table or a comma-separated-list)
-	if paths then
-		-- Get path to package.json/package.jsonc, or continue if it does not exist.
-		for _, dir in ipairs(paths) do
-			local tentative_manifest_path =
-				loader_util.expand_path(dir .. "/package.json")
-			if vim.uv.fs_stat(tentative_manifest_path) then
-				table.insert(manifest_paths, tentative_manifest_path)
-			else
-				tentative_manifest_path =
-					loader_util.expand_path(dir .. "/package.jsonc")
-				if vim.uv.fs_stat(tentative_manifest_path) then
-					table.insert(manifest_paths, tentative_manifest_path)
-				else
-					log.warn(
-						"Could not find package.json(c) in path %s (expanded to %s).",
-						dir,
-						loader_util.expand_path(dir)
-					)
-				end
-			end
+	for _, dir in ipairs(paths) do
+		-- prefer package.json if both exist.
+		local manifest = vim.iter({ "package.json", "package.jsonc" })
+			:map(function(name)
+				return loader_util.expand_path(dir .. "/" .. name)
+			end)
+			:find(function(path)
+				return vim.uv.fs_stat(path) ~= nil
+			end)
+
+		if manifest then
+			table.insert(manifest_paths, manifest)
+		else
+			log.warn(
+				"Could not find package.json(c) in path %s (expanded to %s).",
+				dir,
+				loader_util.expand_path(dir)
+			)
 		end
-	else
-		manifest_paths = get_rtp_paths()
 	end
 
 	return manifest_paths
