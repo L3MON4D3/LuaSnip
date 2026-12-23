@@ -100,7 +100,7 @@ describe("snippet-ft tooling", function()
 		)
 
 		exec(
-			("source %s/ftplugin/snippets.vim"):format(
+			("source %s/ftplugin/snippets.lua"):format(
 				os.getenv("LUASNIP_SOURCE")
 			)
 		)
