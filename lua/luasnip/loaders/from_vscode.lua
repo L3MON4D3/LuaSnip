@@ -1,6 +1,5 @@
 local loader_util = require("luasnip.loaders.util")
 local collection_loader = require("luasnip.loaders.collection_loader")
-local Path = require("luasnip.util.path")
 local log = require("luasnip.util.log").new("vscode-loader")
 local table_of_tables = require("luasnip.util.table").table_of_tables
 local path_watcher = require("luasnip.loaders.fs_watchers").path
@@ -31,7 +30,7 @@ local json_decoders = {
 }
 
 local function read_json(fname)
-	local data_ok, data = pcall(Path.read_file, fname)
+	local data_ok, data = pcall(vim.fn.readblob, fname)
 	if not data_ok then
 		log.error("Could not read file %s", fname)
 		return nil
@@ -171,7 +170,7 @@ Data.vscodesnippets_cache = require("luasnip.loaders.snippet_cache").new(
 local function get_snippet_files(manifest)
 	-- if root doesn't contain a package.json, or it contributes no snippets,
 	-- return no snippets.
-	if not Path.exists(manifest) then
+	if not vim.uv.fs_stat(manifest) then
 		log.warn("Manifest %s does not exist", manifest)
 		return {}
 	end
@@ -196,16 +195,16 @@ local function get_snippet_files(manifest)
 
 	-- parent-directory of package.json(c), all files in the package.json(c)
 	-- are relative to it.
-	local package_parent = Path.parent(manifest)
+	local package_parent = vim.fs.dirname(manifest)
 
 	for _, snippet_entry in pairs(package_data.contributes.snippets) do
-		local absolute_path = Path.join(package_parent, snippet_entry.path)
+		local absolute_path = package_parent .. "/" .. snippet_entry.path
 
-		local normalized_snippet_file = Path.normalize(absolute_path)
+		-- path may not exist (yet), try and guess the correct path anyway.
+		local normalized_snippet_file =
+			loader_util.guess_realpath(absolute_path)
 
-		if not normalized_snippet_file then
-			-- path does not exist (yet), try and guess the correct path anyway.
-			normalized_snippet_file = Path.normalize_nonexisting(absolute_path)
+		if not vim.uv.fs_stat(normalized_snippet_file) then
 			log.warn(
 				"Could not find file %s advertised in %s, guessing %s as the absolute and normalized path.",
 				absolute_path,
@@ -414,19 +413,19 @@ local function get_manifests(paths)
 		-- Get path to package.json/package.jsonc, or continue if it does not exist.
 		for _, dir in ipairs(paths) do
 			local tentative_manifest_path =
-				Path.expand_keep_symlink(Path.join(dir, "package.json"))
-			if Path.exists(tentative_manifest_path) then
+				loader_util.expand_path(dir .. "/package.json")
+			if vim.uv.fs_stat(tentative_manifest_path) then
 				table.insert(manifest_paths, tentative_manifest_path)
 			else
 				tentative_manifest_path =
-					Path.expand_keep_symlink(Path.join(dir, "package.jsonc"))
-				if Path.exists(tentative_manifest_path) then
+					loader_util.expand_path(dir .. "/package.jsonc")
+				if vim.uv.fs_stat(tentative_manifest_path) then
 					table.insert(manifest_paths, tentative_manifest_path)
 				else
 					log.warn(
 						"Could not find package.json(c) in path %s (expanded to %s).",
 						dir,
-						Path.expand(dir)
+						loader_util.expand_path(dir)
 					)
 				end
 			end
@@ -450,16 +449,11 @@ end
 local function get_lazy_manifests(paths)
 	local lazy_manifest_paths = {}
 	for _, dir in ipairs(paths) do
-		local absolute_dir = Path.expand_maybe_nonexisting(dir)
+		local absolute_dir =
+			loader_util.guess_realpath(loader_util.expand_path(dir))
 
-		table.insert(
-			lazy_manifest_paths,
-			Path.join(absolute_dir, "package.json")
-		)
-		table.insert(
-			lazy_manifest_paths,
-			Path.join(absolute_dir, "package.jsonc")
-		)
+		table.insert(lazy_manifest_paths, absolute_dir .. "/package.json")
+		table.insert(lazy_manifest_paths, absolute_dir .. "/package.jsonc")
 	end
 
 	return lazy_manifest_paths
@@ -484,7 +478,7 @@ function M.load_standalone(opts)
 
 	local path
 	if not lazy then
-		path = Path.expand(opts.path)
+		path = loader_util.realpath(loader_util.expand_path(opts.path))
 		if not path then
 			log.error(
 				"Expanding path %s does not produce an existing path.",
@@ -493,7 +487,7 @@ function M.load_standalone(opts)
 			return
 		end
 	else
-		path = Path.expand_maybe_nonexisting(opts.path)
+		path = loader_util.guess_realpath(loader_util.expand_path(opts.path))
 	end
 
 	Data.vscode_ft_paths["all"][path] = true

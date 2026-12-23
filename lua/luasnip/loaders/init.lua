@@ -1,5 +1,4 @@
 local util = require("luasnip.util.util")
-local Path = require("luasnip.util.path")
 local loader_util = require("luasnip.loaders.util")
 local session = require("luasnip.session")
 local loader_data = require("luasnip.loaders.data")
@@ -134,7 +133,7 @@ function M.load_lazy_loaded(bufnr)
 end
 
 function M.reload_file(path)
-	local realpath = Path.normalize(path)
+	local realpath = loader_util.realpath(path)
 	if not realpath then
 		return nil, ("Could not reload file %s: does not exist."):format(path)
 	else

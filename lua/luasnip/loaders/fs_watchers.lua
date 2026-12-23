@@ -1,4 +1,4 @@
-local Path = require("luasnip.util.path")
+local realpath_of = require("luasnip.loaders.util").realpath
 local uv = vim.uv
 local util = require("luasnip.util.util")
 local log_tree = require("luasnip.util.log").new("tree-watcher")
@@ -85,7 +85,7 @@ vim.api.nvim_create_augroup("_luasnip_fs_watcher", {})
 vim.api.nvim_create_autocmd({ "BufWritePost" }, {
 	callback = function(args)
 		log.debug("Received BufWritePost for file %s.", args.file)
-		local realpath = Path.normalize(args.file)
+		local realpath = realpath_of(args.file)
 		if not realpath then
 			-- if nil, the path does not exist for some reason.
 			log.info(
@@ -159,7 +159,7 @@ local function start_notifications(watcher, path, log)
 	end
 
 	-- needed by BufWritePost-callback.
-	watcher.realpath = Path.normalize(path)
+	watcher.realpath = realpath_of(path)
 
 	if watcher.fs_event_providers.autocmd then
 		if watcher.realpath then
@@ -190,8 +190,9 @@ local function start_watcher(watcher, path, lazy, created_event, log)
 
 	-- path does not yet exist, need to create a watcher that notifies us
 	-- of its creation.
-	local parent_path = Path.parent(path)
-	if not parent_path then
+	local parent_path = vim.fs.dirname(path)
+	-- reached the root.
+	if parent_path == path then
 		error(("Could not find parent-path for %s"):format(path))
 	end
 
@@ -204,7 +205,8 @@ local function start_watcher(watcher, path, lazy, created_event, log)
 	local parent_watcher
 	parent_watcher = M.tree(parent_path, 1, {
 		[created_event] = function(full)
-			if full == path then
+			-- only notified for paths immediately in parent_path.
+			if vim.fs.basename(full) == vim.fs.basename(path) then
 				watcher:start()
 				-- path was created, stop watching.
 				parent_watcher:stop_self()
@@ -269,7 +271,7 @@ function TreeWatcher:fs_event_callback(err, relpath, events)
 			events.change,
 			events.rename
 		)
-		local full_path = Path.join(self.root, relpath)
+		local full_path = self.root .. "/" .. relpath
 		local path_stat = uv.fs_stat(full_path)
 
 		-- try to figure out what happened in the directory.
@@ -336,9 +338,9 @@ function TreeWatcher:BufWritePost_callback(realpath)
 		-- either new, or changed.
 		if self.files[rel] then
 			-- use regular root for notifications!
-			self:change_file(rel, Path.join(self.root, rel))
+			self:change_file(rel, self.root .. "/" .. rel)
 		else
-			self:new_file(rel, Path.join(self.root, rel))
+			self:new_file(rel, self.root .. "/" .. rel)
 		end
 	else
 		if self.dir_watchers[rel] then
@@ -347,11 +349,11 @@ function TreeWatcher:BufWritePost_callback(realpath)
 				-- directory we're watching!
 				-- I think this is the behaviour of fs_event, and logically
 				-- makes sense.
-				self:change_dir(rel, Path.join(self.root, rel))
+				self:change_dir(rel, self.root .. "/" .. rel)
 			end
 		else
 			-- does nothing if the directory already exists.
-			self:new_dir(rel, Path.join(self.root, rel))
+			self:new_dir(rel, self.root .. "/" .. rel)
 		end
 	end
 end
@@ -386,14 +388,23 @@ function TreeWatcher:start()
 	-- watcher was activated before the scan.
 	-- (almost everything, one directory was included in the initial scan and
 	-- the watch-event, but that seems okay for our purposes)
-	local files, dirs = Path.scandir(self.root)
-	for _, file in ipairs(files) do
-		local relpath = file:sub(#self.root + 2)
-		self:new_file(relpath, file)
+	local dirs = {}
+	for name, type in vim.fs.dir(self.root, { plain = true }) do
+		local full = self.root .. "/" .. name
+		if type == "link" then
+			local stat = uv.fs_stat(full)
+			-- nil for broken links.
+			type = stat and stat.type
+		end
+		if type == "file" then
+			self:new_file(name, full)
+		elseif type == "directory" then
+			table.insert(dirs, name)
+		end
 	end
-	for _, dir in ipairs(dirs) do
-		local relpath = dir:sub(#self.root + 2)
-		self:new_dir(relpath, dir)
+	-- files first, then directories.
+	for _, name in ipairs(dirs) do
+		self:new_dir(name, self.root .. "/" .. name)
 	end
 end
 
@@ -476,11 +487,11 @@ function TreeWatcher:remove_root()
 	-- removing entries (set them to nil) is apparently fine when iterating via
 	-- pairs.
 	for relpath, _ in pairs(self.files) do
-		local child_full = Path.join(self.root, relpath)
+		local child_full = self.root .. "/" .. relpath
 		self:remove_child(relpath, child_full)
 	end
 	for relpath, _ in pairs(self.dir_watchers) do
-		local child_full = Path.join(self.root, relpath)
+		local child_full = self.root .. "/" .. relpath
 		self:remove_child(relpath, child_full)
 	end
 

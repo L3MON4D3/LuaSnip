@@ -3183,8 +3183,8 @@ and then (if there are multiple) the associated file to edit.
   `true` -> filetype will be listed, `false` -> not listed.
   Accepts all filetypes by default.
 * `format`: `fn(file:string, source_name:string) -> string|nil`  
-  `file` is simply the path to the file, `source_name` is one of `"lua"`,
-  `"snipmate"` or `"vscode"`.  
+  `file` is simply the path to the file (with `/` as separator on all
+  platforms), `source_name` is one of `"lua"`, `"snipmate"` or `"vscode"`.  
   If a string is returned, it is used as the title of the item, `nil` on the
   other hand will filter out this item.  
   The default simply replaces some long strings (packer-path and config-path)

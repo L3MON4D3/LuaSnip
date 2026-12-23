@@ -1,4 +1,3 @@
-local Path = require("luasnip.util.path")
 local util = require("luasnip.util.util")
 local tbl = require("luasnip.util.table")
 local session = require("luasnip.session")
@@ -18,6 +17,45 @@ local function split_lines(filestring)
 	return lines
 end
 
+local config_dir = vim.env.MYVIMRC
+		and vim.fn.fnamemodify(vim.env.MYVIMRC, ":p:h")
+	or vim.fn.getcwd()
+
+--- Expand "./" to the directory of the config, and "~" to $HOME.
+--- Does not resolve symlinks.
+--- @param path string
+--- @return string
+local function expand_path(path)
+	path = path:gsub("^%.([/\\])", function(sep)
+		return config_dir .. sep
+	end)
+	-- unchanged if HOME does not exist (in stripped-down environments).
+	path = path:gsub("^~", function()
+		return vim.env.HOME
+	end)
+	return path
+end
+
+--- Like `uv.fs_realpath`, but with "/" as separator on all platforms, just like
+--- the paths returned by nvim.
+--- @param path string
+--- @return string? realpath nil if the path does not exist.
+local function realpath(path)
+	local res = vim.uv.fs_realpath(path)
+	return res and vim.fs.normalize(res, { plain = true })
+end
+
+--- Get the realpath, or do our best at guessing it if path does not exist yet.
+--- @param path string
+--- @return string
+local function guess_realpath(path)
+	return realpath(path)
+		or vim.fs.normalize(
+			vim.fs.abspath(path, { plain = true }),
+			{ plain = true }
+		)
+end
+
 local function non_nil(v)
 	return v ~= nil
 end
@@ -27,14 +65,17 @@ local function resolve_root_paths(paths, rtp_dirname)
 		paths = vim.api.nvim_get_runtime_file(rtp_dirname, true)
 	end
 
-	paths = vim.tbl_map(Path.expand, paths)
+	paths = vim.tbl_map(function(path)
+		return realpath(expand_path(path))
+	end, paths)
 	paths = vim.tbl_filter(non_nil, paths)
 	return vim.list.unique(paths)
 end
 
 local function resolve_lazy_root_paths(paths)
-	paths = vim.tbl_map(Path.expand_maybe_nonexisting, paths)
-	paths = vim.tbl_filter(non_nil, paths)
+	paths = vim.tbl_map(function(path)
+		return guess_realpath(expand_path(path))
+	end, paths)
 	return vim.list.unique(paths)
 end
 
@@ -152,6 +193,9 @@ local function msg_user_snippet_load_failed(what, where, error)
 end
 
 return {
+	expand_path = expand_path,
+	realpath = realpath,
+	guess_realpath = guess_realpath,
 	split_lines = split_lines,
 	resolve_root_paths = resolve_root_paths,
 	resolve_lazy_root_paths = resolve_lazy_root_paths,

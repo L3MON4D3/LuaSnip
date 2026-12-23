@@ -422,4 +422,14 @@ describe("fs_events", function()
 			]])
 		)
 	end)
+
+	it("can wait for paths immediately below the root-directory.", function()
+		assert.is_true(exec_lua([[
+			local watcher = require("luasnip.loaders.fs_watchers").path(
+				"/luasnip-does-not-exist", {}, { lazy = true }
+			)
+			watcher:stop()
+			return true
+		]]))
+	end)
 end)

@@ -24,95 +24,38 @@ describe("luasnip.util.str:dedent", function()
 	check("2 and 2", "  one\n  two", "one\ntwo")
 end)
 
-describe("luasnip.util.Path.parent", function()
-	local function assert_parents(separator, examples)
-		for _, example in ipairs(examples) do
-			it(example.path, function()
-				assert.eq(
-					example.expect or vim.NIL,
-					exec_lua(
-						'return require("luasnip.util.path").parent(...)',
-						example.path,
-						separator
-					)
+describe("luasnip.loaders.util.expand_path", function()
+	before_each(function()
+		ls_helpers.clear()
+		ls_helpers.session_setup_luasnip()
+	end)
+
+	for path, expected in pairs({
+		["./foo"] = "/con%fig/foo",
+		["./../foo"] = "/con%fig/../foo",
+		["~/foo"] = "/ho%me/foo",
+		["foo/~/./bar"] = "foo/~/./bar",
+		[".foo"] = ".foo",
+		[""] = "",
+	}) do
+		it(("`%s`"):format(path), function()
+			assert.eq(
+				expected,
+				exec_lua(
+					[[
+						vim.env.MYVIMRC = "/con%fig/init.lua"
+						vim.env.HOME = "/ho%me"
+						package.loaded["luasnip.loaders.util"] = nil
+						return require("luasnip.loaders.util").expand_path(...)
+					]],
+					path
 				)
-			end)
-		end
+			)
+		end)
 	end
-
-	describe("backslash as the path separator", function()
-		local examples = {
-			{
-				path = [[C:\Users\username\AppData\Local\nvim-data\log]],
-				expect = [[C:\Users\username\AppData\Local\nvim-data]],
-			},
-			{
-				path = [[C:/Users/username/AppData/Local/nvim-data/log]],
-				expect = [[C:/Users/username/AppData/Local/nvim-data]],
-			},
-			{
-				path = [[D:\Projects\project_folder\source_code.py]],
-				expect = [[D:\Projects\project_folder]],
-			},
-			{
-				path = [[D:/Projects/project_folder/source_code.py]],
-				expect = [[D:/Projects/project_folder]],
-			},
-			{ path = [[E:\Music\\\\]], expect = nil },
-			{ path = [[E:/Music////]], expect = nil },
-			{ path = [[E:\\Music\\\\]], expect = nil },
-			{ path = [[E://Music////]], expect = nil },
-			{ path = [[F:\]], expect = nil },
-			{ path = [[F:\\]], expect = nil },
-			{ path = [[F:/]], expect = nil },
-			{ path = [[F://]], expect = nil },
-		}
-
-		assert_parents("\\", examples)
-	end)
-
-	describe("forward slash as the path separator", function()
-		local examples = {
-			{
-				path = [[/home/usuario/documents/archivo.txt]],
-				expect = [[/home/usuario/documents]],
-			},
-			{
-				path = [[/var/www/html////index.html]],
-				expect = [[/var/www/html]],
-			},
-			{
-				path = [[/mnt/backup/backup_file.tar.gz]],
-				expect = [[/mnt/backup]],
-			},
-			{
-				path = [[/mnt/]],
-				expect = nil,
-			},
-			{
-				path = [[/mnt////]],
-				expect = nil,
-			},
-			{
-				path = [[/project/\backslash\is\legal\in\linux\filename.txt]],
-				expect = [[/project]],
-			},
-			{
-				path = [[/\\\\]],
-				expect = "",
-			},
-			{
-				path = [[/\\\\////]],
-				expect = nil,
-			},
-			{ path = [[/]], expect = nil },
-		}
-
-		assert_parents("/", examples)
-	end)
 end)
 
-describe("luasnip.util.Path.normalize_nonexisting", function()
+describe("luasnip.loaders.util.guess_realpath", function()
 	before_each(function()
 		ls_helpers.clear()
 		ls_helpers.session_setup_luasnip()
@@ -131,9 +74,11 @@ describe("luasnip.util.Path.normalize_nonexisting", function()
 			assert.eq(
 				expected,
 				exec_lua(
-					'return require("luasnip.util.path").normalize_nonexisting(...)',
-					path,
-					"/some/dir"
+					[[
+						vim.uv.cwd = function() return "/some/dir" end
+						return require("luasnip.loaders.util").guess_realpath(...)
+					]],
+					path
 				)
 			)
 		end)

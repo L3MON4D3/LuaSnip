@@ -1,4 +1,3 @@
-local Path = require("luasnip.util.path")
 local log = require("luasnip.util.log").new("jsregexp-wrapper")
 
 -- neovim-loader does not handle module-names with dots correctly, so for
@@ -9,8 +8,8 @@ local log = require("luasnip.util.log").new("jsregexp-wrapper")
 
 -- omit "@".
 local this_file = debug.getinfo(1).source:sub(2)
-local repo_dir = vim.fn.fnamemodify(this_file, ":h:h:h:h")
-local jsregexp_core_path = Path.join(repo_dir, "deps", "luasnip-jsregexp.so")
+local repo_dir = vim.fs.abspath(vim.fn.fnamemodify(this_file, ":h:h:h:h"))
+local jsregexp_core_path = repo_dir .. "/deps/luasnip-jsregexp.so"
 
 -- rather gracefully, if the path does not exist, or loadlib can't do its job
 -- for some other reason, the preload will be set to nil, ie not be set.

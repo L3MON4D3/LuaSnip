@@ -1,6 +1,5 @@
 local loader_util = require("luasnip.loaders.util")
 local collection_loader = require("luasnip.loaders.collection_loader")
-local Path = require("luasnip.util.path")
 local table_of_tables = require("luasnip.util.table").table_of_tables
 local digraph = require("luasnip.util.directed_graph")
 local tree_watcher = require("luasnip.loaders.fs_watchers").tree
@@ -18,7 +17,7 @@ local log = require("luasnip.util.log").new("snipmate-loader")
 --- @param filename string
 --- @return LuaSnip.Loaders.SnippetFileData
 local function load_snipmate(filename)
-	local buffer_ok, buffer = pcall(Path.read_file, filename)
+	local buffer_ok, buffer = pcall(vim.fn.readblob, filename)
 	if not buffer_ok then
 		log.error(("Could not read file %s: %s"):format(filename, buffer))
 		-- return dummy-data.
