@@ -22,7 +22,7 @@ local overrides = {
 	end,
 	stop = function()
 		-- unlink_current notifies if there is no snippet.
-		if session.current_nodes[vim.api.nvim_get_current_buf()] then
+		if session.get_current_node() then
 			require("luasnip").unlink_current()
 		end
 	end,

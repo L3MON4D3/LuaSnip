@@ -38,6 +38,20 @@ M.config = require("luasnip.default_config")
 
 M.loaded_fts = {}
 
+-- accessors for the state of the current buffer.
+function M.get_current_node()
+	return M.current_nodes[vim.api.nvim_get_current_buf()]
+end
+function M.set_current_node(node)
+	M.current_nodes[vim.api.nvim_get_current_buf()] = node
+end
+function M.get_active_choice_node()
+	return M.active_choice_nodes[vim.api.nvim_get_current_buf()]
+end
+function M.set_active_choice_node(node)
+	M.active_choice_nodes[vim.api.nvim_get_current_buf()] = node
+end
+
 function M.get_snip_env()
 	return M.config.snip_env
 end

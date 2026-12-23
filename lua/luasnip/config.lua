@@ -112,7 +112,7 @@ c = {
 		if session.config.region_check_events ~= nil then
 			ls_autocmd(session.config.region_check_events, function()
 				require("luasnip").exit_out_of_region(
-					require("luasnip").session.current_nodes[vim.api.nvim_get_current_buf()]
+					session.get_current_node()
 				)
 			end)
 		end

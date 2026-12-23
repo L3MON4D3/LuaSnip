@@ -18,17 +18,14 @@ local function set_choice_callback(data)
 end
 
 local function select_choice()
-	assert(
-		session.active_choice_nodes[vim.api.nvim_get_current_buf()],
-		"No active choiceNode"
-	)
-	local active = session.current_nodes[vim.api.nvim_get_current_buf()]
+	assert(session.get_active_choice_node(), "No active choiceNode")
+	local active = session.get_current_node()
 
 	ls._api_enter()
 
 	ls._active_update_dependents()
 
-	if not session.active_choice_nodes[vim.api.nvim_get_current_buf()] then
+	if not session.get_active_choice_node() then
 		ls._api_leave()
 		print("Active choice was removed while updating a dynamicNode.")
 		return

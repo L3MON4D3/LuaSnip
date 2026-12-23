@@ -29,7 +29,7 @@ local API = {}
 --- Get the currently active snippet.
 ---@return LuaSnip.Snippet? _ The active snippet if one exists, or `nil`.
 function API.get_active_snip()
-	local node = session.current_nodes[vim.api.nvim_get_current_buf()]
+	local node = session.get_current_node()
 	if not node then
 		return nil
 	end
@@ -149,14 +149,11 @@ function API.available(snip_info)
 	local res = {}
 	for _, ft in ipairs(fts) do
 		res[ft] = {}
-		for _, snip in ipairs(API.get_snippets(ft)) do
-			if not snip.invalidated then
-				table.insert(res[ft], snip_info(snip))
-			end
-		end
-		for _, snip in ipairs(API.get_snippets(ft, { type = "autosnippets" })) do
-			if not snip.invalidated then
-				table.insert(res[ft], snip_info(snip))
+		for _, type in ipairs({ "snippets", "autosnippets" }) do
+			for _, snip in ipairs(API.get_snippets(ft, { type = type })) do
+				if not snip.invalidated then
+					table.insert(res[ft], snip_info(snip))
+				end
 			end
 		end
 	end
@@ -194,7 +191,7 @@ local function unlink_set_adjacent_as_current_no_log(snippet)
 		end
 	end
 
-	session.current_nodes[vim.api.nvim_get_current_buf()] = next_current
+	session.set_current_node(next_current)
 end
 function unlink_set_adjacent_as_current(snippet, reason, ...)
 	log.warn("Removing snippet %s: %s", snippet.trigger, reason:format(...))
@@ -205,7 +202,7 @@ end
 --- automatically detect e.g. deletion of a snippet) and sets the current node
 --- behind the snippet, or, if not possible, before it.
 function API.unlink_current()
-	local current = session.current_nodes[vim.api.nvim_get_current_buf()]
+	local current = session.get_current_node()
 	if not current then
 		print("No active Snippet")
 		return
@@ -236,7 +233,7 @@ local function node_update_dependents_preserve_position(node, current, opts)
 		)
 		return {
 			jump_done = false,
-			new_current = session.current_nodes[vim.api.nvim_get_current_buf()],
+			new_current = session.get_current_node(),
 		}
 	end
 
@@ -352,34 +349,27 @@ local function node_update_dependents_preserve_position(node, current, opts)
 	end
 end
 
-local function update_dependents(node, opts)
-	local active = session.current_nodes[vim.api.nvim_get_current_buf()]
-	-- don't update if a jump/change_choice is in progress, or if we don't have
-	-- an active node.
-	if active ~= nil then
-		local upd_res = node_update_dependents_preserve_position(node, active, {
-			no_move = false,
-			restore_position = true,
-			cursor_restore_data = opts and opts.cursor_restore_data,
-		})
-		if upd_res.new_current then
-			upd_res.new_current:focus()
-			session.current_nodes[vim.api.nvim_get_current_buf()] =
-				upd_res.new_current
-		end
-	end
-end
-
 local function _active_update_dependents(opts)
-	update_dependents(
-		session.current_nodes[vim.api.nvim_get_current_buf()],
-		opts
-	)
+	local active = session.get_current_node()
+	-- don't update if we don't have an active node.
+	if not active then
+		return
+	end
+
+	local upd_res = node_update_dependents_preserve_position(active, active, {
+		no_move = false,
+		restore_position = true,
+		cursor_restore_data = opts and opts.cursor_restore_data,
+	})
+	if upd_res.new_current then
+		upd_res.new_current:focus()
+		session.set_current_node(upd_res.new_current)
+	end
 end
 
 -- return next active node.
 local function safe_jump_current(dir, no_move, dry_run)
-	local node = session.current_nodes[vim.api.nvim_get_current_buf()]
+	local node = session.get_current_node()
 	if not node then
 		return nil
 	end
@@ -407,24 +397,21 @@ local function safe_jump_current(dir, no_move, dry_run)
 end
 
 local function _jump(dir)
-	local current = session.current_nodes[vim.api.nvim_get_current_buf()]
-	if current then
-		local next_node = safe_jump_current(dir)
-		if next_node == nil then
-			session.current_nodes[vim.api.nvim_get_current_buf()] = nil
-			return true
-		end
-		if session.config.exit_roots then
-			if next_node.pos == 0 and next_node.parent.parent_node == nil then
-				session.current_nodes[vim.api.nvim_get_current_buf()] = nil
-				return true
-			end
-		end
-		session.current_nodes[vim.api.nvim_get_current_buf()] = next_node
-		return true
-	else
+	if not session.get_current_node() then
 		return false
 	end
+
+	local next_node = safe_jump_current(dir)
+	if
+		next_node
+		and session.config.exit_roots
+		and next_node.pos == 0
+		and next_node.parent.parent_node == nil
+	then
+		next_node = nil
+	end
+	session.set_current_node(next_node)
+	return true
 end
 
 --- Jump forwards or backwards
@@ -452,8 +439,7 @@ end
 ---@return boolean
 function API.jumpable(dir)
 	-- node is jumpable if there is a destination.
-	return API.jump_destination(dir)
-		~= session.current_nodes[vim.api.nvim_get_current_buf()]
+	return API.jump_destination(dir) ~= session.get_current_node()
 end
 
 --- Return whether there is an expandable snippet at the current cursor
@@ -478,7 +464,7 @@ end
 ---@return boolean
 function API.in_snippet()
 	-- check if the cursor on a row inside a snippet.
-	local node = session.current_nodes[vim.api.nvim_get_current_buf()]
+	local node = session.get_current_node()
 	if not node then
 		return false
 	end
@@ -496,11 +482,8 @@ function API.in_snippet()
 		)
 		return false
 	end
-	local pos = vim.api.nvim_win_get_cursor(0)
-	if pos[1] - 1 >= snip_begin_pos[1] and pos[1] - 1 <= snip_end_pos[1] then
-		return true -- cursor not on row inside snippet
-	end
-	return false
+	local row = util.get_cursor_0ind()[1]
+	return row >= snip_begin_pos[1] and row <= snip_end_pos[1]
 end
 
 --- Return whether a snippet can be expanded at the current cursor position, or
@@ -645,16 +628,10 @@ local function _snip_expand(snippet, opts)
 		)
 	end
 
-	snip:trigger_expand(
-		session.current_nodes[vim.api.nvim_get_current_buf()],
-		pos_id,
-		env,
-		opts.indent
-	)
+	snip:trigger_expand(session.get_current_node(), pos_id, env, opts.indent)
 
 	-- jump_into-callback returns new active node.
-	session.current_nodes[vim.api.nvim_get_current_buf()] =
-		opts.jump_into_func(snip)
+	session.set_current_node(opts.jump_into_func(snip))
 
 	local buf_snippet_roots =
 		session.snippet_roots[vim.api.nvim_get_current_buf()]
@@ -692,50 +669,41 @@ function API.snip_expand(snippet, opts)
 	return api_do(_snip_expand, snippet, opts)
 end
 
+-- expand a snippet whose trigger is in front of the cursor, and remove the
+-- trigger.
+local function expand_match(snip, expand_params, opts)
+	local cursor = util.get_cursor_0ind()
+
+	_snip_expand(snip, {
+		expand_params = expand_params,
+		-- clear trigger-text.
+		clear_region = expand_params.clear_region or {
+			from = { cursor[1], cursor[2] - #expand_params.trigger },
+			to = cursor,
+		},
+		jump_into_func = opts and opts.jump_into_func,
+	})
+end
+
 ---Find a snippet matching the current cursor-position.
 ---@param opts table: may contain:
 --- - `jump_into_func`: passed through to `snip_expand`.
 ---@return boolean: whether a snippet was expanded.
 local function _expand(opts)
-	local expand_params
-	local snip
 	-- find snip via next_expand (set from previous expandable()) or manual matching.
-	if next_expand ~= nil then
-		snip = next_expand
-		expand_params = next_expand_params
-
-		next_expand = nil
-		next_expand_params = nil
+	local snip, expand_params = next_expand, next_expand_params
+	if snip then
+		next_expand, next_expand_params = nil, nil
 	else
 		snip, expand_params =
 			match_snippet(util.get_current_line_to_cursor(), "snippets")
 	end
-	if snip then
-		assert(expand_params) -- hint lsp type checker
-		local jump_into_func = opts and opts.jump_into_func
-
-		local cursor = util.get_cursor_0ind()
-
-		local clear_region = expand_params.clear_region
-			or {
-				from = {
-					cursor[1],
-					cursor[2] - #expand_params.trigger,
-				},
-				to = cursor,
-			}
-
-		-- override snip with expanded copy.
-		snip = _snip_expand(snip, {
-			expand_params = expand_params,
-			-- clear trigger-text.
-			clear_region = clear_region,
-			jump_into_func = jump_into_func,
-		})
-
-		return true
+	if not snip then
+		return false
 	end
-	return false
+
+	expand_match(snip, expand_params, opts)
+	return true
 end
 
 --- Find a snippet whose trigger matches the text before the cursor and expand
@@ -752,20 +720,7 @@ function API.expand_auto()
 		local snip, expand_params =
 			match_snippet(util.get_current_line_to_cursor(), "autosnippets")
 		if snip then
-			local cursor = util.get_cursor_0ind()
-			local clear_region = expand_params.clear_region
-				or {
-					from = {
-						cursor[1],
-						cursor[2] - #expand_params.trigger,
-					},
-					to = cursor,
-				}
-			snip = _snip_expand(snip, {
-				expand_params = expand_params,
-				-- clear trigger-text.
-				clear_region = clear_region,
-			})
+			expand_match(snip, expand_params)
 		end
 	end)
 end
@@ -785,13 +740,7 @@ end
 ---@return boolean _ Whether an action was performed.
 function API.expand_or_jump()
 	return api_do(function()
-		if _expand() then
-			return true
-		end
-		if _jump(1) then
-			return true
-		end
-		return false
+		return _expand() or _jump(1)
 	end)
 end
 
@@ -816,7 +765,7 @@ end
 --- Return whether the current node is inside a choiceNode.
 ---@return boolean
 function API.choice_active()
-	return session.active_choice_nodes[vim.api.nvim_get_current_buf()] ~= nil
+	return session.get_active_choice_node() ~= nil
 end
 
 -- attempts to do some action on the snippet (like change_choice, set_choice),
@@ -835,84 +784,38 @@ local function safe_choice_action(snip, ...)
 			snip.trigger,
 			res
 		)
-		return session.current_nodes[vim.api.nvim_get_current_buf()]
+		return session.get_current_node()
 	end
 end
 
-local function _change_choice(val, opts)
-	local active_choice =
-		session.active_choice_nodes[vim.api.nvim_get_current_buf()]
-
+-- `get_choice(choice_node)` returns the choice that should be switched to.
+local function switch_choice(get_choice, opts)
 	-- make sure we update completely, there may have been changes to the
 	-- buffer since the last update.
 	if not opts.skip_update then
-		assert(active_choice, "No active choiceNode")
+		assert(session.get_active_choice_node(), "No active choiceNode")
 
 		_active_update_dependents({
 			cursor_restore_data = opts.cursor_restore_data,
 		})
 
-		active_choice =
-			session.active_choice_nodes[vim.api.nvim_get_current_buf()]
-		if not active_choice then
+		if not session.get_active_choice_node() then
 			print("Active choice was removed while updating a dynamicNode.")
 			return
 		end
 	end
 
+	local choice_node = session.get_active_choice_node()
 	-- if the active choice exists current_node still does.
-	local current_node = session.current_nodes[vim.api.nvim_get_current_buf()]
+	local current_node = session.get_current_node()
 
-	local new_active = safe_choice_action(
-		active_choice.parent.snippet,
-		active_choice.change_choice,
-		active_choice,
-		val,
-		session.current_nodes[vim.api.nvim_get_current_buf()],
-		opts.skip_update and opts.cursor_restore_data
-			or node_util.store_cursor_node_relative(
-				current_node,
-				{ place_cursor_mark = false }
-			)
-	)
-	session.current_nodes[vim.api.nvim_get_current_buf()] = new_active
-	_active_update_dependents()
-end
-
---- Change the currently active choice.
----@param val 1|-1 Move one choice forward or backward.
-function API.change_choice(val)
-	api_do(_change_choice, val, {})
-end
-
-local function _set_choice(choice_indx, opts)
-	local active_choice =
-		session.active_choice_nodes[vim.api.nvim_get_current_buf()]
-
-	if not opts.skip_update then
-		assert(active_choice, "No active choiceNode")
-
-		_active_update_dependents({
-			cursor_restore_data = opts.cursor_restore_data,
-		})
-
-		active_choice =
-			session.active_choice_nodes[vim.api.nvim_get_current_buf()]
-		if not active_choice then
-			print("Active choice was removed while updating a dynamicNode.")
-			return
-		end
-	end
-
-	local current_node = session.current_nodes[vim.api.nvim_get_current_buf()]
-
-	local choice = active_choice.choices[choice_indx]
+	local choice = get_choice(choice_node)
 	assert(choice, "Invalid Choice")
 
 	local new_active = safe_choice_action(
-		active_choice.parent.snippet,
-		active_choice.set_choice,
-		active_choice,
+		choice_node.parent.snippet,
+		choice_node.set_choice,
+		choice_node,
 		choice,
 		current_node,
 		-- if the update was skipped, we have to use the cursor_restore_data
@@ -923,8 +826,23 @@ local function _set_choice(choice_indx, opts)
 				{ place_cursor_mark = false }
 			)
 	)
-	session.current_nodes[vim.api.nvim_get_current_buf()] = new_active
+	session.set_current_node(new_active)
 	_active_update_dependents()
+end
+
+--- Change the currently active choice.
+---@param val 1|-1 Move one choice forward or backward.
+function API.change_choice(val)
+	api_do(switch_choice, function(choice_node)
+		local active = choice_node.active_choice
+		return val == 1 and active.next_choice or active.prev_choice
+	end, {})
+end
+
+local function _set_choice(choice_indx, opts)
+	switch_choice(function(choice_node)
+		return choice_node.choices[choice_indx]
+	end, opts)
 end
 
 --- Set the currently active choice.
@@ -936,8 +854,7 @@ end
 --- Get a string-representation of all the current choiceNode's choices.
 ---@return string[] _ \n-concatenated lines of every choice.
 function API.get_current_choices()
-	local active_choice =
-		session.active_choice_nodes[vim.api.nvim_get_current_buf()]
+	local active_choice = session.get_active_choice_node()
 	assert(active_choice, "No active choiceNode")
 
 	local choice_lines = {}
@@ -1034,7 +951,7 @@ end
 --- Checks whether (part of) the current snippet's text was deleted, and removes
 --- it from the jumplist if it was (it cannot be jumped back into).
 function API.unlink_current_if_deleted()
-	local node = session.current_nodes[vim.api.nvim_get_current_buf()]
+	local node = session.get_current_node()
 	if not node then
 		return
 	end
@@ -1066,12 +983,7 @@ function API.exit_out_of_region(node)
 	end
 
 	local pos = util.get_cursor_0ind()
-	local snippet
-	if node.type == types.snippet then
-		snippet = node
-	else
-		snippet = node.parent.snippet
-	end
+	local snippet = node:get_snippet()
 
 	-- find root-snippet.
 	while snippet.parent_node do
@@ -1119,7 +1031,7 @@ function API.exit_out_of_region(node)
 		end
 
 		node_util.refocus(node, next_active)
-		session.current_nodes[vim.api.nvim_get_current_buf()] = next_active
+		session.set_current_node(next_active)
 	end
 end
 
@@ -1341,10 +1253,7 @@ function API.activate_node(opts)
 		end
 	end
 
-	node_util.refocus(
-		session.current_nodes[vim.api.nvim_get_current_buf()],
-		node
-	)
+	node_util.refocus(session.get_current_node(), node)
 	if select then
 		-- input_enter node again, to get highlight and the like.
 		-- One side-effect of this is that an event will be execute twice, but I
@@ -1352,7 +1261,7 @@ function API.activate_node(opts)
 		-- would have to be more complicated (or at least, restructured).
 		node:input_enter()
 	end
-	session.current_nodes[vim.api.nvim_get_current_buf()] = node
+	session.set_current_node(node)
 end
 
 -- make these lazy, such that we don't have to load them before it's really

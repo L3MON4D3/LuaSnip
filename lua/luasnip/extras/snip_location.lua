@@ -160,7 +160,7 @@ function M.jump_to_snippet(snip, opts)
 end
 
 function M.jump_to_active_snippet(opts)
-	local active_node = session.current_nodes[vim.api.nvim_get_current_buf()]
+	local active_node = session.get_current_node()
 	if not active_node then
 		print("No active snippet.")
 		return

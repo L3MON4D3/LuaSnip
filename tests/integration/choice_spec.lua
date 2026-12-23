@@ -700,4 +700,20 @@ describe("ChoiceNode", function()
   {2:-- INSERT --}                                      |
 ]])
 	end)
+
+	it(
+		"set_choice with an invalid index does not remove the snippet.",
+		function()
+			exec_lua([[ls.snip_expand(s("trig", { c(1, { t"a", t"b" }) }))]])
+			assert.eq(
+				{ false, true },
+				exec_lua(
+					[[return { (pcall(ls.set_choice, 3)), ls.choice_active() }]]
+				)
+			)
+
+			exec_lua("ls.set_choice(2)")
+			assert.eq("b", exec_lua("return vim.api.nvim_get_current_line()"))
+		end
+	)
 end)
