@@ -10,7 +10,7 @@ function lazy_vars.TM_FILENAME()
 end
 
 function lazy_vars.TM_FILENAME_BASE()
-	return vim.fn.expand("%:t:s?\\.[^\\.]\\+$??")
+	return vim.fn.expand("%:t:r")
 end
 
 function lazy_vars.TM_DIRECTORY()
@@ -50,8 +50,7 @@ function lazy_vars.WORKSPACE_FOLDER() -- The path of the opened workspace or fol
 end
 
 function lazy_vars.WORKSPACE_NAME() -- The name of the opened workspace or folder
-	local parts = vim.split(buf_to_ws_part()[1], "[\\/]")
-	return parts[#parts]
+	return vim.fs.basename(buf_to_ws_part()[1])
 end
 
 -- DateTime Related
@@ -121,16 +120,13 @@ function lazy_vars.RANDOM_HEX()
 end
 
 function lazy_vars.UUID()
-	local random = math.random
-	local template = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx"
-	local out
-	local function subs(c)
-		local v = (((c == "x") and random(0, 15)) or random(8, 11))
-		return string.format("%x", v)
-	end
-
-	out = template:gsub("[xy]", subs)
-	return out
+	local bytes = { assert(vim.uv.random(16)):byte(1, -1) }
+	-- set version (4, random) and variant.
+	bytes[7] = bit.bor(bit.band(bytes[7], 0x0f), 0x40)
+	bytes[9] = bit.bor(bit.band(bytes[9], 0x3f), 0x80)
+	return ("%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x"):format(
+		unpack(bytes)
+	)
 end
 
 function lazy_vars.LINE_COMMENT()

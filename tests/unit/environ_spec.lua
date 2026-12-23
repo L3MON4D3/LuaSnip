@@ -150,6 +150,26 @@ describe("luasnip.util.environ", function()
 		)
 	end)
 
+	it("TM_FILENAME_BASE is the filename without its last extension", function()
+		for name, base in pairs({
+			["file.txt"] = "file",
+			["file.tar.gz"] = "file.tar",
+			["noext"] = "noext",
+			-- only a name, not an extension.
+			[".bashrc"] = ".bashrc",
+		}) do
+			exec("file /some/dir/" .. name)
+			assert.eq(
+				base,
+				exec_lua([[
+					return require("luasnip.util.environ"):new({
+						pos = { 0, 0 }, captures = {}, trigger = ""
+					}).TM_FILENAME_BASE
+				]])
+			)
+		end
+	end)
+
 	it("knows which builtin variables are multiline", function()
 		assert.eq(
 			{ true, true, true, true, false, false },
