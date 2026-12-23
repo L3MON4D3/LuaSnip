@@ -404,4 +404,22 @@ describe("fs_events", function()
 			},
 		}, exec_lua([[return {seen_files, changed}]]))
 	end)
+
+	it("write_notify reaches path-watchers that only use libuv.", function()
+		touch("a")
+		assert.eq(
+			1,
+			exec_lua([[
+				local n_changed = 0
+				local watcher = scratch_path_watcher("a", {
+					change = function() n_changed = n_changed + 1 end
+				}, { fs_event_providers = { libuv = true, autocmd = false } })
+				require("luasnip.loaders.fs_watchers").write_notify(
+					vim.uv.fs_realpath(watcher.path)
+				)
+				watcher:stop()
+				return n_changed
+			]])
+		)
+	end)
 end)

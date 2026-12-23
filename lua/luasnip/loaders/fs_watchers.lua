@@ -645,11 +645,11 @@ function PathWatcher:start()
 	end
 
 	local realpath = Path.normalize(self.path)
+	-- needed by BufWritePost-callback, which is also used by write_notify.
+	self.realpath = realpath
 
 	if self.fs_event_providers.autocmd then
 		if realpath then
-			self.realpath = realpath
-
 			-- path exists, add file-monitor.
 			table.insert(M.autocmd_watchers, self)
 			log_path.info("Monitoring file %s with autocmd-monitor.", self.path)
