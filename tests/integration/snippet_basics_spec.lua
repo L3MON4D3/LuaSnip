@@ -652,6 +652,22 @@ describe("snippets_basic", function()
 		end
 	)
 
+	it("regTrig determines whether the trigger is a pattern", function()
+		assert.eq(
+			{ false, false, true },
+			exec_lua([[
+				local function matches(context)
+					return s(context, { t"" }):matches("abc") ~= nil
+				end
+				return {
+					matches({ trig = "a.c" }),
+					matches({ trig = "a.c", regTrig = false }),
+					matches({ trig = "a.c", regTrig = true }),
+				}
+			]])
+		)
+	end)
+
 	it(
 		"wordTrig, regTrig, hidden, name, description, docstring work and default correctly",
 		function()

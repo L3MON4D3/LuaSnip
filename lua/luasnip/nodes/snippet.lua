@@ -260,7 +260,7 @@ local function init_snippet_context(context, opts)
 		local engine_name = util.ternary(
 			context.trigEngine ~= nil,
 			context.trigEngine,
-			util.ternary(context.regTrig ~= nil, "pattern", "plain")
+			effective_context.regTrig and "pattern" or "plain"
 		)
 		engine = trig_engines[engine_name]
 	end
